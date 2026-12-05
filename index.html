@@ -99,6 +99,7 @@ button,a,summary,label{touch-action:manipulation}
   .t2{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .t2 em{font-style:normal;color:var(--warn)}
   .len{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+  .empty.first{padding-top:56px}.empty.first b{font-size:17px;color:#fff}.empty.first .bt{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px}.empty.first small{font-size:12.5px;line-height:1.6;max-width:290px}.nw{white-space:nowrap}
   .empty{padding:36px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--sub);font-size:14.5px}
   .resume{position:absolute;left:10px;right:10px;bottom:max(12px,env(safe-area-inset-bottom));height:60px;border-radius:12px;background:var(--s2);border:0;display:flex;align-items:center;gap:12px;padding:0 14px;text-align:left;color:inherit;z-index:2}
   .resume[hidden]{display:none}
@@ -424,6 +425,7 @@ const sungJa = (l) => !!l && !!l.ja && !l.kana && (l.s === 'ja' || !l.ko);
 const hasLyrics = (s) => (s.lines || []).some((l) => !isBreak(l));
 const isTimed = (s) => (s.lines || []).some((l) => !isBreak(l) && typeof l.t === 'number');
 const byId = (id) => S.songs.find((s) => s.id === id);
+const DEMO_IDS = ['yt-UsnB-JtETNQ', 'yt--bIhb297jSI', 'yt-zN6amiY2wno', 'yt-qAPGA9we1oM', 'yt-SCP_cYUuB0U', 'yt-qSOcGdvq8DE', 'yt-4vNj5CKbsPU', 'yt-elzoKZ8dOck', 'yt-f0H4NEXPox8', 'sample-demo'];
 const newId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -495,6 +497,9 @@ const Store = {
       ov.songs = ov.songs && typeof ov.songs === 'object' ? ov.songs : {}; ov.deleted = Array.isArray(ov.deleted) ? ov.deleted : [];
       const old = lsGet(LS.songs, null);
       if (Array.isArray(old)) { for (const s of old) if (s && s.id) ov.songs[s.id] = s; lsSet(LS.local, ov); try { localStorage.removeItem(LS.songs); } catch (e) {} }
+      // 最初に入っていたデモ曲は削除(歌詞を入れて使っている曲は残す)
+      for (const id of Object.keys(ov.songs)) { const x = ov.songs[id]; if (id === 'sample-demo' || (DEMO_IDS.includes(id) && !(x && hasLyrics(x)))) { delete ov.songs[id]; ov.dirty = 1; } }
+      if (ov.dirty) { delete ov.dirty; lsSet(LS.local, ov); }
       this.base = Array.isArray(base) ? base : []; this.ov = ov;
       this.merge(); this.loaded = true; onData();
     }
@@ -706,6 +711,12 @@ function renderHome() {
   const items = visibleSongs();
   const list = $('list');
   if (!Store.loaded) { list.innerHTML = ''; return; }
+  if (!S.songs.length && !S.q.trim()) {
+    list.innerHTML = Store.canEdit
+      ? `<li class="empty first"><b>曲がまだありません</b><span>曲を読み込んでください</span><span class="bt"><button class="btn sm" data-act="import">曲データを取り込む</button><button class="btn ghost sm" data-act="add">＋ 曲を追加</button></span><small>LINEなどで届いた曲データは<span class="nw">「曲データを取り込む」</span>に貼り付けると入ります。</small></li>`
+      : `<li class="empty first"><b>曲がまだありません</b><span>曲が追加されるまでお待ちください</span></li>`;
+    return;
+  }
   if (!items.length) {
     const msg = S.q.trim() ? '見つかりませんでした。' : prefs.tab === FAV ? '再生画面の ♡ を押すと、ここに集まります。' : 'このリストにはまだ曲がありません。';
     list.innerHTML = `<li class="empty"><span>${esc(msg)}</span>${Store.canEdit && !S.q.trim() && prefs.tab !== FAV ? '<button class="btn sm" data-act="add">＋ 曲を追加</button>' : ''}</li>`;
@@ -961,6 +972,7 @@ function openSheet() {
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-pl]'); if (!b) return; prefs.tab = b.dataset.pl; savePrefs(); renderHome(); $('list').scrollTop = 0; });
 $('list').addEventListener('click', (e) => {
   if (e.target.closest('[data-act=add]')) { openEdit(null); return; }
+  if (e.target.closest('[data-act=import]')) { openSheet(); $('impBox').hidden = false; $('impText').focus(); return; }
   const b = e.target.closest('[data-id]'); if (!b) return;
   S.queue = visibleIds(); openPlayer(b.dataset.id, true);
 });
