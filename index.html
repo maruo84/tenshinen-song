@@ -182,6 +182,13 @@ button{cursor:pointer}
       </div>
       <h2>歌詞</h2>
       <p class="note">1行ずつ入力します。4つの欄は同じ行どうしが対応し、空行は段落の区切りになります。英語は空のままでも大丈夫です。</p>
+      <details class="bulk" id="bulk">
+        <summary>まとめて貼り付け</summary>
+        <p class="note">カナ・韓国語・日本語(・英語)が混ざった歌詞をそのまま貼ると、文字の種類を見て下の4つの欄に振り分けます。区切り線や【B】のような見出しは段落の区切りになります。</p>
+        <textarea id="bulkText" rows="8" aria-label="まとめて貼り付ける歌詞"></textarea>
+        <button type="button" class="btn sm" id="bulkDo">4つの欄に振り分ける</button>
+        <p id="bulkMsg" class="note" role="status"></p>
+      </details>
       <label for="lKo">韓国語 <span class="cnt" id="cKo"></span></label><textarea id="lKo" lang="ko" rows="7"></textarea>
       <div class="gen">
         <button type="button" class="btn sm" id="aiAll" hidden>韓国語からカナ・日本語・英語を作る</button>
@@ -206,6 +213,14 @@ button{cursor:pointer}
   .form input,.form select{height:46px}
   .form textarea{line-height:1.65;resize:vertical;min-height:120px}
   .form h2{font-size:17px;margin:26px 0 4px}
+  .bulk{margin-top:12px;background:var(--s1);border:1px solid var(--ln);border-radius:12px;padding:0 14px}
+  .bulk[open]{padding-bottom:14px}
+  .bulk summary{min-height:48px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;cursor:pointer;color:var(--rose);list-style:none}
+  .bulk summary::-webkit-details-marker{display:none}
+  .bulk summary::before{content:'＋';font-size:18px}.bulk[open] summary::before{content:'−'}
+  .bulk textarea{margin-top:10px;background:var(--bg)}
+  .bulk .btn{margin-top:10px}
+  #bulkMsg{margin-top:8px}#bulkMsg:empty{display:none}#bulkMsg.ok{color:var(--ok)}#bulkMsg.ng{color:var(--warn)}
   .gen{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
   .gen .btn[disabled]{opacity:.6;cursor:wait}
   #aiMsg{margin-top:8px}#aiMsg:empty{display:none}#aiMsg.ok{color:var(--ok)}#aiMsg.ng{color:var(--warn)}
@@ -775,6 +790,7 @@ function openEdit(song) {
   TA.forEach((id, k) => { $(id).value = lines.map((l) => l[FIELDS[k]] || '').join('\n').replace(/\n+$/, ''); });
   $('eMsg').textContent = ''; $('eMsg').className = 'note';
   $('aiMsg').textContent = ''; $('aiMsg').className = 'note';
+  $('bulkMsg').textContent = ''; $('bulkText').value = ''; $('bulk').open = false;
   $('eDel').hidden = !song; $('eDel').textContent = 'この曲を削除'; delete $('eDel').dataset.arm;
   counts(); show('edit');
   $('list').scrollTop = 0; document.querySelector('#eForm').scrollTop = 0;
@@ -964,6 +980,92 @@ $('mkKana').addEventListener('click', () => {
   $('lKana').value = ko.map(ko2kana).join('\n'); counts();
   toast('カタカナを作りました。発音に合わせて直してください');
 });
+/* まとめて貼り付け:文字の種類を見て4つの欄に振り分ける */
+const SEP_RE = /^[\s━─―‐\-=＝_＿~〜・*＊#＃]+$/;
+const HEAD_RE = /^(【[^】]*】|\[[^\]]*\]|［[^］]*］|〔[^〕]*〕|<[^>]*>|＜[^＞]*＞)$/;
+function lineType(s) {
+  let ko = 0, kata = 0, hira = 0, kan = 0, lat = 0;
+  for (const ch of s) {
+    const c = ch.codePointAt(0);
+    if ((c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x1100 && c <= 0x11FF) || (c >= 0x3130 && c <= 0x318F)) ko++;
+    else if ((c >= 0x30A0 && c <= 0x30FF) || (c >= 0x31F0 && c <= 0x31FF) || (c >= 0xFF66 && c <= 0xFF9F)) kata++;
+    else if (c >= 0x3040 && c <= 0x309F) hira++;
+    else if ((c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF)) kan++;
+    else if (/[A-Za-z]/.test(ch)) lat++;
+  }
+  const all = ko + kata + hira + kan + lat;
+  if (!all) return null;
+  if (ko / all >= 0.5) return 'ko';
+  if (kata / all >= 0.85) return 'kana';
+  if (lat / all >= 0.6) return 'en';
+  return 'ja';
+}
+function splitBulk(text) {
+  const seq = []; let blanks = 0;
+  for (const raw of text.replace(/\r/g, '').split('\n')) {
+    let s = raw.trim();
+    if (!s) { blanks++; continue; }
+    const gap = blanks; blanks = 0;
+    if (SEP_RE.test(s) || HEAD_RE.test(s)) { seq.push({ br: true }); continue; }
+    const m = s.match(/^[（(](.*)[）)]$/); if (m) s = m[1].trim();
+    const t = lineType(s); if (!t) continue;
+    seq.push({ t, s: t === 'kana' ? s.normalize('NFKC') : s, gap });
+  }
+  const lines = seq.filter((x) => !x.br);
+  if (!lines.length) return [];
+  const types = new Set(lines.map((x) => x.t));
+  let same = 0, diff = 0;
+  for (let i = 1; i < seq.length; i++) { const a = seq[i - 1], b = seq[i]; if (a.br || b.br) continue; if (a.t === b.t) same++; else diff++; }
+  const rows = [];
+  const pushBr = () => { if (rows.length && !rows[rows.length - 1].br) rows.push({ br: true }); };
+  if (types.size === 1 || same > diff) {
+    // 1種類だけ、または種類ごとにまとめて貼られた場合:種類ごとに並べ、順番どうしで組み合わせる
+    const cols = {};
+    for (const x of lines) { const arr = (cols[x.t] = cols[x.t] || []); if (x.gap && arr.length) arr.push(null); arr.push(x.s); }
+    const keys = Object.keys(cols);
+    if (keys.length > 1) for (const k of keys) cols[k] = cols[k].filter((v) => v != null);
+    const n = Math.max(...keys.map((k) => cols[k].length));
+    for (let i = 0; i < n; i++) {
+      const r = {}; for (const k of keys) { const v = cols[k][i]; if (v != null) r[k] = v; }
+      if (Object.keys(r).length) rows.push(r); else pushBr();
+    }
+    return rows;
+  }
+  // 行ごとに交互に並んでいる場合:同じ種類が2回出たら次の行へ
+  let cur = {};
+  const flush = () => { if (Object.keys(cur).length) rows.push(cur); cur = {}; };
+  for (const x of seq) {
+    if (x.br) { flush(); pushBr(); continue; }
+    if (x.gap) { flush(); if (x.gap >= 2) pushBr(); }
+    let t = x.t;
+    if (cur[t] != null) { if (t === 'kana' && cur.ko != null && cur.ja == null) t = 'ja'; else flush(); }
+    cur[t] = x.s;
+  }
+  flush();
+  while (rows.length && rows[rows.length - 1].br) rows.pop();
+  return rows;
+}
+$('bulkDo').addEventListener('click', () => {
+  const b = $('bulkDo'), msg = $('bulkMsg'), text = $('bulkText').value;
+  if (!text.trim()) { toast('歌詞を貼り付けてください'); $('bulkText').focus(); return; }
+  const rows = splitBulk(text), real = rows.filter((r) => !r.br);
+  if (!real.length) { msg.className = 'note ng'; msg.textContent = '歌詞の行が見つかりませんでした。'; return; }
+  if (TA.some((id) => $(id).value.trim()) && !b.dataset.arm) {
+    b.dataset.arm = '1'; b.textContent = 'もう一度押すと4つの欄を上書き';
+    setTimeout(() => { delete b.dataset.arm; b.textContent = '4つの欄に振り分ける'; }, 4000); return;
+  }
+  delete b.dataset.arm; b.textContent = '4つの欄に振り分ける';
+  const col = (k) => rows.map((r) => (r.br ? '' : r[k] || '')).join('\n');
+  $('lKo').value = col('ko'); $('lKana').value = col('kana'); $('lJa').value = col('ja'); $('lEn').value = col('en');
+  counts();
+  const c = (k) => real.filter((r) => r[k]).length;
+  const parts = [`${real.length}行`, `韓国語${c('ko')}`, `カナ${c('kana')}`, `日本語${c('ja')}`]; if (c('en')) parts.push(`英語${c('en')}`);
+  const lack = real.filter((r) => !(r.ko && r.kana && r.ja)).length;
+  msg.className = 'note ' + (lack ? 'ng' : 'ok');
+  msg.textContent = `振り分けました(${parts.join('・')})。` + (lack ? `${lack}行はそろっていない欄があるので、下の欄で確認してください。` : '下の欄で確認してから保存してください。') + (c('ko') && !c('kana') ? 'カタカナはボタンで自動作成できます。' : '');
+  $('bulkText').value = '';
+});
+
 /* 韓国語からカナ・日本語・英語をまとめて作る(Claude版のみ) */
 const glossLines = () => S.gloss.split('\n').map((l) => l.trim()).filter(Boolean);
 function aiPrompt(items) {
