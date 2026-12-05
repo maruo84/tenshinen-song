@@ -13,7 +13,8 @@
    "duration": 449,
    "lines": [],
    "order": 1,
-   "updatedAt": 1796360000000
+   "updatedAt": 1796360000000,
+   "yomi": "わたしたちにとどく"
   },
   {
    "id": "yt--bIhb297jSI",
@@ -26,7 +27,8 @@
    "duration": 378,
    "lines": [],
    "order": 2,
-   "updatedAt": 1796360000000
+   "updatedAt": 1796360000000,
+   "yomi": "つばさをひろげて"
   },
   {
    "id": "yt-zN6amiY2wno",
@@ -39,7 +41,8 @@
    "duration": 345,
    "lines": [],
    "order": 3,
-   "updatedAt": 1796360000000
+   "updatedAt": 1796360000000,
+   "yomi": "しょうめい"
   },
   {
    "id": "yt-qAPGA9we1oM",
@@ -52,7 +55,8 @@
    "duration": 319,
    "lines": [],
    "order": 4,
-   "updatedAt": 1796360000000
+   "updatedAt": 1796360000000,
+   "yomi": "てんのひとりむすめ"
   },
   {
    "id": "yt-SCP_cYUuB0U",
@@ -65,7 +69,8 @@
    "duration": 281,
    "lines": [],
    "order": 5,
-   "updatedAt": 1796360000000
+   "updatedAt": 1796360000000,
+   "yomi": "てんしんでせかいをすくおう"
   },
   {
    "id": "yt-qSOcGdvq8DE",
@@ -78,7 +83,8 @@
    "duration": 417,
    "lines": [],
    "order": 6,
-   "updatedAt": 1796360000000
+   "updatedAt": 1796360000000,
+   "yomi": "すべてのいのちよさけべ"
   },
   {
    "id": "yt-4vNj5CKbsPU",
@@ -91,7 +97,8 @@
    "duration": 435,
    "lines": [],
    "order": 7,
-   "updatedAt": 1796360000000
+   "updatedAt": 1796360000000,
+   "yomi": "わたしたちにとどく ぴあのとりお"
   },
   {
    "id": "yt-elzoKZ8dOck",
@@ -104,7 +111,8 @@
    "duration": 393,
    "lines": [],
    "order": 8,
-   "updatedAt": 1796360000000
+   "updatedAt": 1796360000000,
+   "yomi": "つばさをひろげて げんがくごじゅうそう"
   },
   {
    "id": "yt-f0H4NEXPox8",
@@ -117,7 +125,8 @@
    "duration": 0,
    "lines": [],
    "order": 20,
-   "updatedAt": 1796360000000
+   "updatedAt": 1796360000000,
+   "yomi": "せいか にじゅっきょく ばいおりん"
   },
   {
    "id": "sample-demo",
@@ -173,7 +182,8 @@
      "en": "Together forever",
      "t": 20.5
     }
-   ]
+   ],
+   "yomi": "さんぷる ひょうじてすと"
   }
  ]
 }
