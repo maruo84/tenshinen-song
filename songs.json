@@ -1,0 +1,179 @@
+{
+ "app": "tenshinen-song",
+ "version": 1,
+ "songs": [
+  {
+   "id": "yt-UsnB-JtETNQ",
+   "videoId": "UsnB-JtETNQ",
+   "titleJa": "私たちに届く",
+   "titleKo": "우리 게 닿아",
+   "playlist": "天心苑ソング",
+   "kind": "歌唱版",
+   "channel": "成し遂げます",
+   "duration": 449,
+   "lines": [],
+   "order": 1,
+   "updatedAt": 1796360000000
+  },
+  {
+   "id": "yt--bIhb297jSI",
+   "videoId": "-bIhb297jSI",
+   "titleJa": "翼を広げて",
+   "titleKo": "날개를 펼치고",
+   "playlist": "天心苑ソング",
+   "kind": "歌唱版",
+   "channel": "成し遂げます",
+   "duration": 378,
+   "lines": [],
+   "order": 2,
+   "updatedAt": 1796360000000
+  },
+  {
+   "id": "yt-zN6amiY2wno",
+   "videoId": "zN6amiY2wno",
+   "titleJa": "召命",
+   "titleKo": "부르심",
+   "playlist": "天心苑ソング",
+   "kind": "歌唱版",
+   "channel": "成し遂げます",
+   "duration": 345,
+   "lines": [],
+   "order": 3,
+   "updatedAt": 1796360000000
+  },
+  {
+   "id": "yt-qAPGA9we1oM",
+   "videoId": "qAPGA9we1oM",
+   "titleJa": "天の独り娘",
+   "titleKo": "하늘의 독생녀",
+   "playlist": "天心苑ソング",
+   "kind": "歌唱版",
+   "channel": "成し遂げます",
+   "duration": 319,
+   "lines": [],
+   "order": 4,
+   "updatedAt": 1796360000000
+  },
+  {
+   "id": "yt-SCP_cYUuB0U",
+   "videoId": "SCP_cYUuB0U",
+   "titleJa": "天心で世界を救おう",
+   "titleKo": "천심으로 세상 구하리",
+   "playlist": "天心苑ソング",
+   "kind": "歌唱版",
+   "channel": "成し遂げます",
+   "duration": 281,
+   "lines": [],
+   "order": 5,
+   "updatedAt": 1796360000000
+  },
+  {
+   "id": "yt-qSOcGdvq8DE",
+   "videoId": "qSOcGdvq8DE",
+   "titleJa": "すべての命よ叫べ",
+   "titleKo": "모든 생명들과 소리쳐",
+   "playlist": "天心苑ソング",
+   "kind": "演奏版",
+   "channel": "成し遂げます",
+   "duration": 417,
+   "lines": [],
+   "order": 6,
+   "updatedAt": 1796360000000
+  },
+  {
+   "id": "yt-4vNj5CKbsPU",
+   "videoId": "4vNj5CKbsPU",
+   "titleJa": "私たちに届く(ピアノトリオ)",
+   "titleKo": "우리 게 닿아",
+   "playlist": "天心苑ソング",
+   "kind": "演奏版",
+   "channel": "成し遂げます",
+   "duration": 435,
+   "lines": [],
+   "order": 7,
+   "updatedAt": 1796360000000
+  },
+  {
+   "id": "yt-elzoKZ8dOck",
+   "videoId": "elzoKZ8dOck",
+   "titleJa": "翼を広げて(弦楽五重奏)",
+   "titleKo": "날개를 펼치고",
+   "playlist": "天心苑ソング",
+   "kind": "演奏版",
+   "channel": "成し遂げます",
+   "duration": 393,
+   "lines": [],
+   "order": 8,
+   "updatedAt": 1796360000000
+  },
+  {
+   "id": "yt-f0H4NEXPox8",
+   "videoId": "f0H4NEXPox8",
+   "titleJa": "聖歌20曲(バイオリン)",
+   "titleKo": "성가 20곡",
+   "playlist": "聖歌",
+   "kind": "演奏版",
+   "channel": "",
+   "duration": 0,
+   "lines": [],
+   "order": 20,
+   "updatedAt": 1796360000000
+  },
+  {
+   "id": "sample-demo",
+   "videoId": "",
+   "titleJa": "【サンプル】表示テスト(ダミー歌詞)",
+   "titleKo": "",
+   "playlist": "天心苑ソング",
+   "kind": "",
+   "channel": "",
+   "duration": 28,
+   "order": 99,
+   "updatedAt": 1796360000000,
+   "lines": [
+    {
+     "ko": "새벽 빛이 우리를 깨우네",
+     "kana": "セビョク ピチ ウリルル ケウネ",
+     "ja": "夜明けの光が私たちを目覚めさせる",
+     "en": "The light of dawn wakes us up",
+     "t": 2
+    },
+    {
+     "ko": "두 손 모아 기도합니다",
+     "kana": "トゥ ソン モア キドハムニダ",
+     "ja": "両手を合わせて祈ります",
+     "en": "With folded hands, we pray",
+     "t": 6.5
+    },
+    {
+     "ko": "",
+     "kana": "",
+     "ja": "",
+     "en": "",
+     "t": null
+    },
+    {
+     "ko": "한마음으로 함께 걸어가리",
+     "kana": "ハンマウムロ ハムケ コロガリ",
+     "ja": "心ひとつに共に歩んでいこう",
+     "en": "With one heart we walk together",
+     "t": 11.5
+    },
+    {
+     "ko": "사랑의 노래 울려 퍼지네",
+     "kana": "サランエ ノレ ウルリョ ポジネ",
+     "ja": "愛の歌が響き渡る",
+     "en": "A song of love rings out",
+     "t": 16
+    },
+    {
+     "ko": "영원히 함께 하리라",
+     "kana": "ヨンウォンヒ ハムケ ハリラ",
+     "ja": "永遠に共にあろう",
+     "en": "Together forever",
+     "t": 20.5
+    }
+   ]
+  }
+ ]
+}
