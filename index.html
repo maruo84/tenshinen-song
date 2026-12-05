@@ -573,7 +573,13 @@ function ensurePlayer(id, auto) {
       events: {
         onReady: () => { playerReady = true; try { player.setPlaybackRate(S.rate); } catch (e) {} if (pending) { const p = pending; pending = null; ensurePlayer(p.id, p.auto); } else if (auto) player.playVideo(); },
         onStateChange: onYTState,
-        onError: (e) => { ytErr = [101, 150].includes(e.data) ? 'embed' : 'error'; updateNoYT(); }
+        onError: (e) => {
+          ytErr = [101, 150].includes(e.data) ? 'embed' : 'error'; updateNoYT();
+          if (S.view === 'edit' && S.edit) {
+            S.edit.wantMeta = false;
+            eMsg(ytErr === 'embed' ? 'この動画は投稿者がアプリ内での再生を許可していないため、アプリでは再生できません。同じ曲の別の動画を探すのがおすすめです(登録して歌詞だけ使うことはできます)。' : 'この動画は再生できませんでした。リンクを確認してください。', 'ng');
+          }
+        }
       }
     });
     return;
@@ -633,7 +639,7 @@ function updateNoYT() {
   if (useYT()) { box.hidden = true; return; }
   box.hidden = false;
   if (!s.videoId) msg.textContent = '音源なしの曲です。再生ボタンで歌詞だけが進みます。';
-  else if (ytErr === 'embed') msg.textContent = 'この動画はアプリ内での再生が許可されていません。';
+  else if (ytErr === 'embed') msg.textContent = 'この動画は、投稿者がアプリ内での再生を許可していません。「YouTubeで開く」で流しながら、この画面の再生ボタンを同時に押すと歌詞だけ進められます。';
   else if (ytErr) msg.textContent = '動画を再生できませんでした。';
   else if (YTstate === 'loading') msg.textContent = 'プレーヤーを準備しています…';
   else if (navigator.onLine === false) msg.textContent = 'オフラインのため動画は再生できません。再生ボタンで歌詞だけが進みます。';
