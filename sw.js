@@ -1,5 +1,5 @@
 // 天心苑ソング:オフラインでも歌詞を開けるようにする
-const CACHE = 'tss-v2';
+const CACHE = 'tss-v3';
 const SHELL = ['./', './index.html', './songs.json', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
