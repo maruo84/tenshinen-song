@@ -300,10 +300,23 @@ button,a,summary,label{touch-action:manipulation}
       <button class="btn sm" id="glossSave">用語集を保存</button>
     </div>
     <h3>曲データ</h3>
-    <p class="note">別の端末や公開版へ移すときに使います。</p>
-    <div class="dr"><button class="btn ghost sm" id="expBtn">曲データをコピー</button><button class="btn ghost sm" id="impOpen" hidden>曲データを取り込む</button></div>
+    <p class="note">ほかの人に送ったり、別の端末へ移したりするときに使います。</p>
+    <div class="dr"><button class="btn ghost sm" id="expBtn">曲を選んで送る</button><button class="btn ghost sm" id="impOpen" hidden>曲データを取り込む</button></div>
     <textarea id="expBox" class="box" readonly hidden aria-label="曲データ"></textarea>
     <div id="impBox" hidden><textarea id="impText" class="box" placeholder="LINEなどで届いた曲データを、メッセージごと全部貼り付け" aria-label="取り込む曲データ"></textarea><p id="impMsg" class="note" role="alert"></p><button class="btn sm" id="impDo">取り込む</button></div>
+  </div>
+</div>
+<!-- 送る曲を選ぶ -->
+<div id="pick" class="sheet" hidden>
+  <div class="panel pk" role="dialog" aria-modal="true" aria-labelledby="pkH">
+    <div class="ph"><h2 id="pkH">送る曲を選ぶ</h2><button class="ib" id="pkClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="pkbar"><button class="pill" id="pkAll" aria-pressed="false">全曲を選ぶ</button><span id="pkCount"></span></div>
+    <ul id="pkList" class="pkl"></ul>
+    <div class="pkfoot">
+      <p id="pkWarn" class="note" role="status"></p>
+      <textarea id="pkBox" class="box" readonly hidden aria-label="送る曲データ"></textarea>
+      <button class="btn" id="pkSend" disabled>曲を選んでください</button>
+    </div>
   </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -320,6 +333,20 @@ button,a,summary,label{touch-action:manipulation}
 .dr{display:flex;gap:8px;flex-wrap:wrap}
 .box{width:100%;min-height:110px;margin-top:10px;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:10px;font-size:16px;color:#fff}
 #impBox .btn,#glossBox .btn{margin-top:8px}#impMsg{margin-top:8px;color:var(--warn);line-height:1.6}#impMsg:empty{display:none}
+.panel.pk{display:flex;flex-direction:column;height:88dvh;overflow:hidden;padding-bottom:0}
+.pkbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0 10px;border-bottom:1px solid var(--ln)}
+#pkCount{font-size:13.5px;color:var(--sub)}
+.pkl{list-style:none;margin:0;padding:0 0 8px;flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+.pkg{display:flex;align-items:center;justify-content:space-between;padding:14px 2px 6px;font-size:13px;font-weight:700;color:var(--rose)}
+.pkg button{background:none;border:0;color:var(--sub);font-size:13px;min-height:36px;padding:0 4px}
+.pkr{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 2px;cursor:pointer}
+.pkr input{width:22px;height:22px;flex:none;accent-color:var(--brand)}
+.pkr .tile{width:40px;height:40px;font-size:16px}
+.pkr .rt{min-width:0}
+.pkfoot{padding:10px 0 max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--ln);background:var(--s1)}
+.pkfoot .btn{width:100%}
+#pkWarn{margin:0 0 8px;color:var(--warn);line-height:1.6}#pkWarn:empty{display:none}
+#pkBox{min-height:80px;margin:0 0 8px}
 #toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:#F3E6F1;color:#1A0F1A;font-size:14px;font-weight:500;padding:10px 18px;border-radius:22px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 </style>
@@ -1335,15 +1362,71 @@ const shareKey = (songs) => songs.map((x) => x.id + ':' + (x.updatedAt || 0)).jo
 function prepShare(songs) {
   const k = shareKey(songs);
   if (!shareCache.has(k)) { if (shareCache.size > 30) shareCache.clear(); shareCache.set(k, encodeShare(songs).then((t) => { shareCache.set(k, t); return t; })); }
-  return shareCache.get(k);
+  return Promise.resolve(shareCache.get(k));
 }
 async function shareText(songs) { const v = shareCache.get(shareKey(songs)); return typeof v === 'string' ? v : prepShare(songs); }
 const tooLong = (t) => t.length > SHARE_MAX;
-$('expBtn').addEventListener('click', async () => {
-  const data = await shareText(sorted(S.songs));
-  const box = $('expBox'); box.value = data;
-  try { await navigator.clipboard.writeText(data); toast(tooLong(data) ? 'コピーしましたが、長すぎてLINEで1回に送れないかもしれません。そのときは曲ごとに送ってください' : `${S.songs.length}曲分をコピーしました。LINEなどに貼って送ってください`); box.hidden = true; }
-  catch (e) { box.hidden = false; box.focus(); box.select(); toast('自動コピーできないので、表示した文字を全選択してコピーしてください'); }
+// 送る曲を選ぶ(複数選択・全曲選択)
+const pick = new Set();
+const pickSongs = () => sorted(S.songs).filter((x) => pick.has(x.id));
+function openPick() {
+  if (!S.songs.length) { toast('送れる曲がまだありません'); return; }
+  for (const id of [...pick]) if (!byId(id)) pick.delete(id);
+  $('sheet').hidden = true; $('pkBox').hidden = true;
+  renderPick(); $('pick').hidden = false; $('pkClose').focus();
+}
+function renderPick() {
+  const groups = new Map();
+  for (const x of sorted(S.songs)) { const g = x.playlist || BASE_PL[0]; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); }
+  const order = playlists().filter((g) => groups.has(g)).concat([...groups.keys()].filter((g) => !playlists().includes(g)));
+  $('pkList').innerHTML = order.map((g) => {
+    const list = groups.get(g), all = list.every((x) => pick.has(x.id));
+    return `<li class="pkg"><span>${esc(g)}</span>${groups.size > 1 ? `<button data-grp="${esc(g)}">${all ? 'このリストを外す' : 'このリストを全部選ぶ'}</button>` : ''}</li>` +
+      list.map((x) => `<li><label class="pkr"><input type="checkbox" data-id="${esc(x.id)}"${pick.has(x.id) ? ' checked' : ''}><span class="tile" style="background:${tileColor(x)}" aria-hidden="true">${esc(mark(x))}</span><span class="rt"><span class="t1">${esc(x.titleJa || x.titleKo || '無題')}</span><span class="t2">${[x.titleKo ? `<span lang="ko">${esc(x.titleKo)}</span>` : '', hasLyrics(x) ? '' : '<em>歌詞なし</em>'].filter(Boolean).join(' · ')}</span></span></label></li>`).join('');
+  }).join('');
+  pickState();
+}
+function pickState() {
+  const n = pick.size, total = S.songs.length, all = n === total && total > 0;
+  $('pkAll').textContent = all ? '選択を解除' : '全曲を選ぶ'; $('pkAll').setAttribute('aria-pressed', all);
+  $('pkAll').classList.toggle('on', all);
+  $('pkCount').textContent = `${n} / ${total}曲`;
+  $('pkSend').disabled = !n; $('pkSend').textContent = n ? (all ? `全曲(${n}曲)を送る` : `${n}曲を送る`) : '曲を選んでください';
+  $('pkWarn').textContent = ''; $('pkBox').hidden = true;
+  if (!n) return;
+  const songs = pickSongs(), k = shareKey(songs);
+  prepShare(songs).then((t) => { if (shareKey(pickSongs()) === k) $('pkWarn').textContent = tooLong(t) ? `長すぎてLINEで1回に送れないかもしれません(約${t.length.toLocaleString()}文字)。曲を減らして、何回かに分けて送ってください。` : ''; });
+}
+$('expBtn').addEventListener('click', openPick);
+$('pkClose').addEventListener('click', () => { $('pick').hidden = true; });
+$('pick').addEventListener('click', (e) => { if (e.target === $('pick')) $('pick').hidden = true; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('pick').hidden) $('pick').hidden = true; });
+$('pkAll').addEventListener('click', () => {
+  const all = pick.size === S.songs.length;
+  pick.clear(); if (!all) for (const x of S.songs) pick.add(x.id);
+  renderPick();
+});
+$('pkList').addEventListener('change', (e) => {
+  const c = e.target.closest('input[data-id]'); if (!c) return;
+  if (c.checked) pick.add(c.dataset.id); else pick.delete(c.dataset.id);
+  renderPick();
+});
+$('pkList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-grp]'); if (!b) return;
+  const list = S.songs.filter((x) => (x.playlist || BASE_PL[0]) === b.dataset.grp), all = list.every((x) => pick.has(x.id));
+  for (const x of list) { if (all) pick.delete(x.id); else pick.add(x.id); }
+  renderPick();
+});
+$('pkSend').addEventListener('click', async () => {
+  const songs = pickSongs(); if (!songs.length) return;
+  const data = await shareText(songs);
+  const label = songs.length === 1 ? `「${songs[0].titleJa || songs[0].titleKo || '曲'}」` : `${songs.length}曲`;
+  if (!inFrame && navigator.share) {
+    try { await navigator.share({ title: `天心苑ソング:${label}`, text: data }); $('pick').hidden = true; return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(data); $('pick').hidden = true; toast(`${label}のデータをコピーしました。LINEなどに貼って送ってください`); }
+  catch (e) { const box = $('pkBox'); box.value = data; box.hidden = false; box.focus(); box.select(); toast('自動コピーできないので、表示した文字を全選択してコピーしてください'); }
 });
 // 1曲分のデータ(歌詞・タイミング込み)を送る:スマホでは共有メニュー(LINEなど)、だめならコピー
 $('pShare').addEventListener('click', async () => {
