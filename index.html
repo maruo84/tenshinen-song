@@ -303,7 +303,7 @@ button,a,summary,label{touch-action:manipulation}
     <p class="note">別の端末や公開版へ移すときに使います。</p>
     <div class="dr"><button class="btn ghost sm" id="expBtn">曲データをコピー</button><button class="btn ghost sm" id="impOpen" hidden>曲データを取り込む</button></div>
     <textarea id="expBox" class="box" readonly hidden aria-label="曲データ"></textarea>
-    <div id="impBox" hidden><textarea id="impText" class="box" placeholder="コピーした曲データをここに貼り付け" aria-label="取り込む曲データ"></textarea><button class="btn sm" id="impDo">取り込む</button></div>
+    <div id="impBox" hidden><textarea id="impText" class="box" placeholder="LINEなどで届いた曲データを、メッセージごと全部貼り付け" aria-label="取り込む曲データ"></textarea><p id="impMsg" class="note" role="alert"></p><button class="btn sm" id="impDo">取り込む</button></div>
   </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -319,7 +319,7 @@ button,a,summary,label{touch-action:manipulation}
 .sw input{width:22px;height:22px;accent-color:var(--brand)}
 .dr{display:flex;gap:8px;flex-wrap:wrap}
 .box{width:100%;min-height:110px;margin-top:10px;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:10px;font-size:16px;color:#fff}
-#impBox .btn,#glossBox .btn{margin-top:8px}
+#impBox .btn,#glossBox .btn{margin-top:8px}#impMsg{margin-top:8px;color:var(--warn);line-height:1.6}#impMsg:empty{display:none}
 #toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:#F3E6F1;color:#1A0F1A;font-size:14px;font-weight:500;padding:10px 18px;border-radius:22px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 </style>
@@ -736,7 +736,7 @@ function openPlayer(id, auto) {
     pause(); S.cur = s; S.curLine = -1; S.ab = 0; abUI(); C.base = 0; ytErr = '';
     renderPlayerHead(); renderLyrics();
   }
-  show('player');
+  show('player'); prepShare([s]);
   if (YTok && s.videoId) ensurePlayer(s.videoId, auto && !same);
   else if (!YTok && s.videoId && YTstate === 'loading') pending = { id: s.videoId, auto: false };
   updateNoYT(); tick();
@@ -963,7 +963,8 @@ function openSheet() {
   const st = Store.mode === 'db' ? '曲データ:共有(このページを開ける人全員に同じ曲が表示されます)' : '曲データ:みんな共通の曲一覧+この端末で追加・編集した曲(この端末にだけ保存)';
   $('envInfo').textContent = `${yt}\n${st}\n編集:${Store.canEdit ? 'できます' : '閲覧のみ'}`;
   $('envInfo').style.whiteSpace = 'pre-line';
-  $('expBox').hidden = true; $('impBox').hidden = true;
+  $('expBox').hidden = true; $('impBox').hidden = true; $('impMsg').textContent = '';
+  if (S.songs.length) prepShare(sorted(S.songs));
   $('glossText').value = S.gloss;
   $('sheet').hidden = false; $('stClose').focus();
 }
@@ -1267,16 +1268,87 @@ $('sortBtns').addEventListener('click', (e) => { const b = e.target.closest('[da
 $('eJa').addEventListener('blur', () => { if (!$('eYomi').value.trim() && isKanaOnly($('eJa').value)) $('eYomi').value = toHira($('eJa').value).trim(); });
 $('fsBtns').addEventListener('click', (e) => { const b = e.target.closest('[data-fs]'); if (!b) return; prefs.fs = +b.dataset.fs; savePrefs(); applyFs(); });
 $('wakeChk').addEventListener('change', (e) => { prefs.wake = e.target.checked; savePrefs(); if (!prefs.wake) wake(false); else if (isPlaying()) wake(true); });
+/* ---------- 曲データの受け渡し:LINEで1通に収まるよう圧縮して漢字の並びにする ---------- */
+const SHARE_MAX = 9500; // LINEで1通に送れる目安(約1万文字)
+const K0 = 0x4E00;     // 1文字に14ビット(U+4E00〜U+8DFF の漢字)
+function compactSong(s) {
+  const o = {};
+  for (const k of ['id', 'videoId', 'titleJa', 'titleKo', 'yomi', 'playlist', 'kind', 'channel']) if (s[k]) o[k] = String(s[k]);
+  if (s.duration) o.duration = s.duration;
+  if (s.order) o.order = s.order;
+  o.lines = (s.lines || []).map((l) => {
+    const r = {}; for (const f of ['ko', 'kana', 'ja', 'en']) if (l && l[f]) r[f] = l[f];
+    if (l && typeof l.t === 'number') r.t = l.t; if (l && l.s === 'ja') r.s = 'ja'; return r;
+  });
+  return o;
+}
+const viaStream = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+function toKanji(b) {
+  let acc = 0, bits = 0, out = '';
+  for (const x of b) { acc = (acc << 8) | x; bits += 8; while (bits >= 14) { bits -= 14; out += String.fromCharCode(K0 + ((acc >> bits) & 0x3FFF)); } acc &= (1 << bits) - 1; }
+  if (bits) out += String.fromCharCode(K0 + ((acc << (14 - bits)) & 0x3FFF));
+  return out;
+}
+function fromKanji(str, len) {
+  const out = new Uint8Array(len); let acc = 0, bits = 0, n = 0;
+  for (let i = 0; i < str.length && n < len; i++) {
+    acc = (acc << 14) | (str.charCodeAt(i) - K0); bits += 14;
+    while (bits >= 8 && n < len) { bits -= 8; out[n++] = (acc >> bits) & 0xFF; }
+    acc &= (1 << bits) - 1;
+  }
+  return n === len ? out : null;
+}
+async function encodeShare(songs) {
+  const json = JSON.stringify({ app: 'tenshinen-song', version: 1, songs: songs.map(compactSong) });
+  if (typeof CompressionStream === 'undefined') return json;
+  try {
+    const z = await viaStream(new TextEncoder().encode(json), new CompressionStream('deflate'));
+    const name = songs.length === 1 ? `「${songs[0].titleJa || songs[0].titleKo || '曲'}」` : `${songs.length}曲`;
+    return `天心苑ソングの曲データ(${name})です。このメッセージを全部コピーして、アプリの「曲データを取り込む」に貼り付けてください。\nTSS1:${z.length}:${toKanji(z)}`;
+  } catch (e) { return json; }
+}
+const CUT_MSG = 'データが途中で切れています。長すぎてLINEで送りきれなかった可能性があります。送った人に、もう一度送ってもらうか、曲ごとに分けて送ってもらってください。';
+async function decodeShare(text) {
+  const m = text.match(/TSS1:(\d+):([一-跿\s]*)/);
+  let j;
+  if (m) {
+    if (typeof DecompressionStream === 'undefined') throw new Error('このスマホでは取り込めない形式です。OS(iOSなど)を最新にしてからお試しください。');
+    const bytes = fromKanji(m[2].replace(/\s+/g, ''), +m[1]);
+    if (!bytes) throw new Error(CUT_MSG);
+    try { j = JSON.parse(new TextDecoder().decode(await viaStream(bytes, new DecompressionStream('deflate')))); }
+    catch (e) { throw new Error('曲データを読み取れませんでした。もう一度コピーし直して貼り付けてください。'); }
+  } else {
+    const t = text.trim();
+    try { j = JSON.parse(t); } catch (e) {
+      const a = t.search(/[[{]/), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+      try { j = JSON.parse(t.slice(a, b + 1)); }
+      catch (e2) { throw new Error(/tenshinen-song|"songs"|"lines"/.test(t) || /TSS1/.test(t) ? CUT_MSG : '曲データの形式が正しくありません。アプリでコピーした曲データをそのまま貼り付けてください。'); }
+    }
+  }
+  const arr = Array.isArray(j) ? j : j && j.songs;
+  if (!Array.isArray(arr)) throw new Error('曲データの形式が正しくありません。アプリでコピーした曲データをそのまま貼り付けてください。');
+  return arr;
+}
+// 押した瞬間にコピー・共有できるよう、送るデータを先に作っておく(iPhoneは押した直後でないとコピーさせてくれない)
+const shareCache = new Map();
+const shareKey = (songs) => songs.map((x) => x.id + ':' + (x.updatedAt || 0)).join('|');
+function prepShare(songs) {
+  const k = shareKey(songs);
+  if (!shareCache.has(k)) { if (shareCache.size > 30) shareCache.clear(); shareCache.set(k, encodeShare(songs).then((t) => { shareCache.set(k, t); return t; })); }
+  return shareCache.get(k);
+}
+async function shareText(songs) { const v = shareCache.get(shareKey(songs)); return typeof v === 'string' ? v : prepShare(songs); }
+const tooLong = (t) => t.length > SHARE_MAX;
 $('expBtn').addEventListener('click', async () => {
-  const data = JSON.stringify({ app: 'tenshinen-song', version: 1, songs: sorted(S.songs) });
+  const data = await shareText(sorted(S.songs));
   const box = $('expBox'); box.value = data;
-  try { await navigator.clipboard.writeText(data); toast(`${S.songs.length}曲分をコピーしました`); box.hidden = true; }
+  try { await navigator.clipboard.writeText(data); toast(tooLong(data) ? 'コピーしましたが、長すぎてLINEで1回に送れないかもしれません。そのときは曲ごとに送ってください' : `${S.songs.length}曲分をコピーしました。LINEなどに貼って送ってください`); box.hidden = true; }
   catch (e) { box.hidden = false; box.focus(); box.select(); toast('自動コピーできないので、表示した文字を全選択してコピーしてください'); }
 });
 // 1曲分のデータ(歌詞・タイミング込み)を送る:スマホでは共有メニュー(LINEなど)、だめならコピー
 $('pShare').addEventListener('click', async () => {
   const s = byId(S.cur.id) || S.cur;
-  const data = JSON.stringify({ app: 'tenshinen-song', version: 1, songs: [s] });
+  const data = await shareText([s]);
   const name = s.titleJa || s.titleKo || '曲';
   if (!inFrame && navigator.share) {
     try { await navigator.share({ title: `天心苑ソング:${name}`, text: data }); return; }
@@ -1288,22 +1360,24 @@ $('pShare').addEventListener('click', async () => {
     toast('自動コピーできないので、表示した文字を全選択してコピーしてください');
   }
 });
+function impMsg(t, bad) { $('impMsg').textContent = t || ''; if (bad) toast('取り込めませんでした'); }
 $('impOpen').addEventListener('click', () => { $('impBox').hidden = !$('impBox').hidden; if (!$('impBox').hidden) $('impText').focus(); });
 $('impDo').addEventListener('click', async () => {
   let arr;
-  try { const j = JSON.parse($('impText').value); arr = Array.isArray(j) ? j : j.songs; } catch (e) { arr = null; }
-  if (!Array.isArray(arr)) { toast('曲データの形式が正しくありません'); return; }
+  try { arr = await decodeShare($('impText').value); } catch (e) { impMsg(e.message, true); return; }
+  impMsg('');
   let n = 0;
   for (const raw of arr) {
     if (!raw || typeof raw !== 'object' || !(raw.titleJa || raw.titleKo)) continue;
     const song = {
       id: /^[\w.~:@+-]{1,120}$/.test(raw.id || '') ? raw.id : newId(), videoId: parseId(raw.videoId || ''), titleJa: String(raw.titleJa || ''), titleKo: String(raw.titleKo || ''), yomi: String(raw.yomi || ''),
       playlist: String(raw.playlist || BASE_PL[0]), kind: String(raw.kind || ''), channel: String(raw.channel || ''), duration: +raw.duration || 0,
-      lines: (Array.isArray(raw.lines) ? raw.lines : []).map((l) => ({ ko: String(l.ko || ''), kana: String(l.kana || ''), ja: String(l.ja || ''), en: String(l.en || ''), t: typeof l.t === 'number' ? l.t : null })),
+      lines: (Array.isArray(raw.lines) ? raw.lines : []).map((l) => Object.assign({ ko: String((l && l.ko) || ''), kana: String((l && l.kana) || ''), ja: String((l && l.ja) || ''), en: String((l && l.en) || ''), t: l && typeof l.t === 'number' ? l.t : null }, l && l.s === 'ja' ? { s: 'ja' } : {})),
       order: +raw.order || Date.now(), updatedAt: Date.now()
     };
     if (await Store.save(song)) n++; else break;
   }
+  if (!n) { impMsg('取り込める曲が見つかりませんでした。', true); return; }
   toast(`${n}曲を取り込みました`); $('impText').value = ''; $('impBox').hidden = true; renderHome();
 });
 
