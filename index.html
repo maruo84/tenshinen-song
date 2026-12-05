@@ -107,7 +107,7 @@ button,a,summary,label{touch-action:manipulation}
   <!-- 再生 -->
   <section class="view" id="v-player" hidden>
     <header class="bar">
-      <button class="ib" id="pBack" aria-label="曲一覧に戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="ib" id="pBack" aria-label="閉じて曲一覧に戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <h1 id="pPl" class="center"></h1>
       <button class="ib" id="pShare" aria-label="この曲のデータを送る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg></button>
       <button class="ib" id="pFs" aria-label="文字サイズを変える"><span style="font-weight:700;font-size:15px">Aa</span></button>
@@ -152,7 +152,8 @@ button,a,summary,label{touch-action:manipulation}
   .ln .e{font-size:calc(13px*var(--fs));line-height:1.4;color:#D9C8D6}
   .lyr.timed .ln{cursor:pointer}
   .lyr.timed .ln:not(.cur) .k,.lyr.timed .ln:not(.cur) .o,.lyr.timed .ln:not(.cur) .j,.lyr.timed .ln:not(.cur) .e{color:var(--dim)}
-  .ln.cur{background:var(--s3)}.ln.cur .k{font-weight:700;color:#fff}
+  .ln .j.m{font-size:calc(18px*var(--fs));font-weight:500;line-height:1.45;color:#fff}
+  .ln.cur{background:var(--s3)}.ln.cur .k,.ln.cur .j.m{font-weight:700;color:#fff}
   .gap{height:14px}
   .lyr.hk .k,.lyr.ho .o,.lyr.hj .j,.lyr.he .e{display:none}
   .lyr .note{padding:4px 14px 8px}
@@ -418,6 +419,8 @@ const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.code
 const tileColor = (s) => SHADES[hash(s.id) % SHADES.length];
 const mark = (s) => { const m = (s.titleKo || '').match(/[가-힣]/); return m ? m[0] : [...(s.titleJa || '♪')][0]; };
 const isBreak = (l) => !l || !(l.ko || l.kana || l.ja || l.en);
+// その行を日本語で歌うか:印が付いている行、または韓国語もカナもなく日本語だけの行(カナがある行は韓国語で歌う)
+const sungJa = (l) => !!l && !!l.ja && !l.kana && (l.s === 'ja' || !l.ko);
 const hasLyrics = (s) => (s.lines || []).some((l) => !isBreak(l));
 const isTimed = (s) => (s.lines || []).some((l) => !isBreak(l) && typeof l.t === 'number');
 const byId = (id) => S.songs.find((s) => s.id === id);
@@ -750,7 +753,9 @@ function renderLyrics() {
   const timed = isTimed(s);
   ly.classList.toggle('timed', timed);
   ly.innerHTML = (timed ? '' : '<p class="note">タイミング未設定のため、指でスクロールしながら歌えます。</p>') + s.lines.map((l, i) => isBreak(l) ? '<div class="gap"></div>' :
-    `<div class="ln" data-i="${i}">${l.kana ? `<div class="k">${esc(l.kana)}</div>` : ''}${l.ko ? `<div class="o" lang="ko">${esc(l.ko)}</div>` : ''}${l.ja ? `<div class="j">${esc(l.ja)}</div>` : ''}${l.en ? `<div class="e" lang="en">${esc(l.en)}</div>` : ''}</div>`).join('');
+    (sungJa(l)
+      ? `<div class="ln" data-i="${i}"><div class="j m">${esc(l.ja)}</div>${l.ko ? `<div class="o" lang="ko">${esc(l.ko)}</div>` : ''}${l.en ? `<div class="e" lang="en">${esc(l.en)}</div>` : ''}</div>`
+      : `<div class="ln" data-i="${i}">${l.kana ? `<div class="k">${esc(l.kana)}</div>` : ''}${l.ko ? `<div class="o" lang="ko">${esc(l.ko)}</div>` : ''}${l.ja ? `<div class="j">${esc(l.ja)}</div>` : ''}${l.en ? `<div class="e" lang="en">${esc(l.en)}</div>` : ''}</div>`)).join('');
   layerUI(); ly.scrollTop = 0;
 }
 function curIdx(t) {
@@ -798,7 +803,8 @@ function abUI() {
 /* ---------- 追加・編集 ---------- */
 const TA = ['lKo', 'lKana', 'lJa', 'lEn'], FIELDS = ['ko', 'kana', 'ja', 'en'];
 function openEdit(song) {
-  S.edit = { id: song ? song.id : null, videoId: song ? song.videoId || '' : '', meta: null, preview: false, wantMeta: false };
+  S.edit = { id: song ? song.id : null, videoId: song ? song.videoId || '' : '', meta: null, preview: false, wantMeta: false,
+    jaMarks: new Set(((song && song.lines) || []).map((l, i) => (l && l.s === 'ja' ? i : -1)).filter((i) => i >= 0)) };
   pause();
   $('eHead').textContent = song ? '曲を編集' : '曲を追加';
   $('eUrl').value = song && song.videoId ? 'https://youtu.be/' + song.videoId : '';
@@ -853,17 +859,21 @@ const split = (id) => { const a = $(id).value.replace(/\r/g, '').split('\n'); wh
 function counts() {
   const n = TA.map((id) => split(id).length);
   ['cKo', 'cKana', 'cJa', 'cEn'].forEach((id, k) => { $(id).textContent = n[k] ? `${n[k]}行` : ''; });
-  const used = n.filter((x) => x > 0);
-  $('lWarn').textContent = used.length > 1 && new Set(used).size > 1 ? '欄によって行数が違います。同じ行どうしが対応するように揃えてください。' : '';
+  $('lWarn').textContent = n[0] && n[1] && n[0] !== n[1] ? '韓国語とカタカナの行数が違います。同じ行どうしが対応するように揃えてください。' : '';
 }
+const edCols = () => ({ ko: split('lKo'), kana: split('lKana'), ja: split('lJa'), en: split('lEn') });
+const cell = (c, f, i) => (c[f][i] || '').trim();
+// 編集中のその行を日本語で歌うか
+const jaSungAt = (i, c) => !cell(c, 'kana', i) && !!cell(c, 'ja', i) && ((S.edit && S.edit.jaMarks.has(i)) || !cell(c, 'ko', i));
 function buildLines(old) {
-  const cols = TA.map(split);
+  const cols = TA.map(split), ec = edCols();
   const n = Math.max(0, ...cols.map((c) => c.length));
   const prev = (old && old.lines) || [];
   const out = [];
   for (let i = 0; i < n; i++) {
     const l = {}; FIELDS.forEach((f, k) => { l[f] = (cols[k][i] || '').trim(); });
     l.t = !isBreak(l) && prev[i] && typeof prev[i].t === 'number' ? prev[i].t : null;
+    if (!isBreak(l) && jaSungAt(i, ec)) l.s = 'ja';
     out.push(l);
   }
   return out;
@@ -997,11 +1007,15 @@ $('eForm').addEventListener('submit', (e) => { e.preventDefault(); saveEdit(fals
 $('eToSync').addEventListener('click', () => saveEdit(true));
 for (const id of TA) $(id).addEventListener('input', counts);
 $('mkKana').addEventListener('click', () => {
-  const b = $('mkKana'), ko = split('lKo');
-  if (!ko.some((x) => x.trim())) { toast('先に韓国語の歌詞を入力してください'); $('lKo').focus(); return; }
-  if ($('lKana').value.trim() && !b.dataset.arm) { b.dataset.arm = '1'; b.textContent = 'もう一度押すとカタカナ欄を上書きします'; setTimeout(() => { delete b.dataset.arm; b.textContent = kanaLabel(); }, 4000); return; }
+  const b = $('mkKana'), c = edCols();
+  const n = Math.max(c.ko.length, c.kana.length, c.ja.length);
+  const targets = [...Array(n).keys()].filter((i) => cell(c, 'ko', i) && !jaSungAt(i, c));
+  if (!targets.length) { toast('先に韓国語の歌詞を入力してください'); $('lKo').focus(); return; }
+  if (targets.some((i) => cell(c, 'kana', i)) && !b.dataset.arm) { b.dataset.arm = '1'; b.textContent = 'もう一度押すとカタカナ欄を上書きします'; setTimeout(() => { delete b.dataset.arm; b.textContent = kanaLabel(); }, 4000); return; }
   delete b.dataset.arm; b.textContent = kanaLabel();
-  $('lKana').value = ko.map(ko2kana).join('\n'); counts();
+  const kana = [...Array(n).keys()].map((i) => c.kana[i] || '');
+  for (const i of targets) kana[i] = ko2kana(cell(c, 'ko', i));
+  $('lKana').value = kana.join('\n').replace(/\n+$/, ''); counts();
   toast('カタカナを作りました。発音に合わせて直してください');
 });
 /* まとめて貼り付け:文字の種類を見て4つの欄に振り分ける */
@@ -1038,8 +1052,13 @@ function splitBulk(text) {
   const lines = seq.filter((x) => !x.br);
   if (!lines.length) return [];
   const types = new Set(lines.map((x) => x.t));
-  let same = 0, diff = 0;
-  for (let i = 1; i < seq.length; i++) { const a = seq[i - 1], b = seq[i]; if (a.br || b.br) continue; if (a.t === b.t) same++; else diff++; }
+  let same = 0, diff = 0, koJa = 0, jaKo = 0;
+  for (let i = 1; i < seq.length; i++) {
+    const a = seq[i - 1], b = seq[i]; if (a.br || b.br) continue;
+    if (a.t === b.t) same++; else diff++;
+    if (!b.gap) { if (a.t === 'ko' && b.t === 'ja') koJa++; if (a.t === 'ja' && b.t === 'ko') jaKo++; }
+  }
+  const jaLast = koJa >= jaKo; // 日本語訳が韓国語の後に来る並び(よくある形)
   const rows = [];
   const pushBr = () => { if (rows.length && !rows[rows.length - 1].br) rows.push({ br: true }); };
   if (types.size === 1 || same > diff) {
@@ -1062,6 +1081,7 @@ function splitBulk(text) {
     if (x.br) { flush(); pushBr(); continue; }
     if (x.gap) { flush(); if (x.gap >= 2) pushBr(); }
     let t = x.t;
+    if (jaLast && cur.ja != null && cur.ko == null && cur.kana == null && (t === 'kana' || t === 'ko')) flush();
     if (cur[t] != null) { if (t === 'kana' && cur.ko != null && cur.ja == null) t = 'ja'; else flush(); }
     cur[t] = x.s;
   }
@@ -1081,6 +1101,7 @@ $('bulkDo').addEventListener('click', () => {
   delete b.dataset.arm; b.textContent = '4つの欄に振り分ける';
   const col = (k) => rows.map((r) => (r.br ? '' : r[k] || '')).join('\n');
   $('lKo').value = col('ko'); $('lKana').value = col('kana'); $('lJa').value = col('ja'); $('lEn').value = col('en');
+  S.edit.jaMarks = new Set(rows.map((r, i) => (!r.br && r.ja && !r.ko && !r.kana ? i : -1)).filter((i) => i >= 0));
   counts();
   const c = (k) => real.filter((r) => r[k]).length;
   const parts = [`${real.length}行`, `韓国語${c('ko')}`, `カナ${c('kana')}`, `日本語${c('ja')}`]; if (c('en')) parts.push(`英語${c('en')}`);
@@ -1120,22 +1141,30 @@ function aiPromptJa(items) {
   ].join('\n');
 }
 const AI_MODES = {
-  ko: { btn: 'aiAll', label: AI_LABEL, src: 'lKo', srcName: '韓国語', outs: { kana: 'lKana', ja: 'lJa', en: 'lEn' },
+  // 韓国語で歌う行:韓国語からカナ・日本語訳・英訳
+  ko: { btn: 'aiAll', label: AI_LABEL, src: 'lKo', srcField: 'ko', outs: { kana: 'lKana', ja: 'lJa', en: 'lEn' },
+        target: (i, c) => !!cell(c, 'ko', i) && !jaSungAt(i, c),
         prompt: (items) => aiPrompt(items.map((x) => ({ n: x.n, ko: x.text }))), fallback: { kana: ko2kana },
+        empty: '先に韓国語の歌詞を入力してください',
         done: '作成しました。用語や言い回しを確認してから保存してください。' },
-  ja: { btn: 'aiFromJa', label: AI_JA_LABEL, src: 'lJa', srcName: '日本語', outs: { ko: 'lKo', en: 'lEn' },
+  // 日本語で歌う行:日本語から韓国語訳・英訳(韓国語で歌う行=カナがある行や、韓国語だけが入った行は対象外)
+  ja: { btn: 'aiFromJa', label: AI_JA_LABEL, src: 'lJa', srcField: 'ja', outs: { ko: 'lKo', en: 'lEn' }, markJa: true,
+        target: (i, c) => !!cell(c, 'ja', i) && !cell(c, 'kana', i) && (!cell(c, 'ko', i) || jaSungAt(i, c)),
         prompt: aiPromptJa, fallback: {},
+        empty: '日本語で歌う行が見つかりません(カタカナや韓国語の歌詞がある行は対象外です)',
         done: '作成しました。韓国語は日本語からの訳です(原曲の歌詞ではありません)。確認してから保存してください。' }
 };
 let aiBusy = false;
 async function runAI(key) {
   const M = AI_MODES[key];
   if (aiBusy || !SAMPLE) return;
-  const b = $(M.btn), msg = $('aiMsg'), lines = split(M.src), outIds = Object.values(M.outs);
-  const items = lines.map((t, i) => ({ n: i + 1, text: t.trim() })).filter((x) => x.text);
-  if (!items.length) { toast(`先に${M.srcName}の歌詞を入力してください`); $(M.src).focus(); return; }
-  if (outIds.some((id) => $(id).value.trim()) && !b.dataset.arm) {
-    b.dataset.arm = '1'; b.textContent = `もう一度押すと${outIds.length}つの欄を上書き`;
+  const b = $(M.btn), msg = $('aiMsg'), c = edCols();
+  const n = Math.max(0, ...Object.values(c).map((a) => a.length));
+  const targets = [...Array(n).keys()].filter((i) => M.target(i, c));
+  const items = targets.map((i) => ({ n: i + 1, text: cell(c, M.srcField, i) }));
+  if (!items.length) { toast(M.empty); $(M.src).focus(); return; }
+  if (targets.some((i) => Object.keys(M.outs).some((f) => cell(c, f, i))) && !b.dataset.arm) {
+    b.dataset.arm = '1'; b.textContent = 'もう一度押すと対象の行を上書き';
     setTimeout(() => { delete b.dataset.arm; b.textContent = M.label; }, 4000); return;
   }
   delete b.dataset.arm; b.textContent = '作成中…';
@@ -1150,25 +1179,25 @@ async function runAI(key) {
     const byN = new Map();
     for (const r of arr) if (r && typeof r === 'object' && Number.isFinite(+r.n)) byN.set(+r.n, r);
     const str = (v) => (typeof v === 'string' ? v.replace(/[\r\n]+/g, ' ').trim() : '');
-    const cols = {}; for (const f in M.outs) cols[f] = [];
+    const cols = {}; for (const f in M.outs) cols[f] = [...Array(n).keys()].map((i) => c[f][i] || '');
     let miss = 0;
-    lines.forEach((t, i) => {
-      const s = t.trim();
-      if (!s) { for (const f in cols) cols[f].push(''); return; }
-      const r = byN.get(i + 1);
+    for (const i of targets) {
+      const r = byN.get(i + 1), src = cell(c, M.srcField, i);
       if (!r) miss++;
-      for (const f in cols) cols[f].push((r && str(r[f])) || (M.fallback[f] ? M.fallback[f](s) : ''));
-    });
+      for (const f in cols) cols[f][i] = (r && str(r[f])) || (M.fallback[f] ? M.fallback[f](src) : cols[f][i]);
+    }
     if (miss === items.length) throw { code: 'empty' };
-    for (const f in M.outs) $(M.outs[f]).value = cols[f].join('\n');
+    for (const f in M.outs) $(M.outs[f]).value = cols[f].join('\n').replace(/\n+$/, '');
+    if (M.markJa) for (const i of targets) S.edit.jaMarks.add(i);
     counts();
+    const filled = [...Array(n).keys()].filter((i) => ['ko', 'kana', 'ja', 'en'].some((f) => cell(c, f, i))).length;
     msg.className = 'note ' + (miss ? 'ng' : 'ok');
-    msg.textContent = miss ? `${miss}行は作れませんでした。空いている行を確認してから保存してください。` : M.done;
+    msg.textContent = (miss ? `${miss}行は作れませんでした。確認してから保存してください。` : M.done) + (targets.length < filled ? '(対象外の行はそのままにしてあります)' : '');
   } catch (e) {
-    const c = e && e.code;
+    const code = e && e.code;
     msg.className = 'note ng';
-    msg.textContent = c === 'not_granted' ? 'この環境では自動作成を使えません。' : c === 'rate_limited' ? '混み合っています。少し待ってからもう一度押してください。' : '自動作成できませんでした。もう一度お試しください。';
-    if (c === 'not_granted') { SAMPLE = null; adminUI(); }
+    msg.textContent = code === 'not_granted' ? 'この環境では自動作成を使えません。' : code === 'rate_limited' ? '混み合っています。少し待ってからもう一度押してください。' : '自動作成できませんでした。もう一度お試しください。';
+    if (code === 'not_granted') { SAMPLE = null; adminUI(); }
   } finally {
     clearInterval(timer); aiBusy = false; lock.forEach((id) => { $(id).disabled = false; });
     if (!b.dataset.arm) b.textContent = M.label;
