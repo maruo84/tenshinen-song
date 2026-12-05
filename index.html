@@ -195,6 +195,7 @@ button,a,summary,label{touch-action:manipulation}
       <label for="lKo">韓国語 <span class="cnt" id="cKo"></span></label><textarea id="lKo" lang="ko" rows="7"></textarea>
       <div class="gen">
         <button type="button" class="btn sm" id="aiAll" hidden>韓国語からカナ・日本語・英語を作る</button>
+        <button type="button" class="btn ghost sm" id="aiFromJa" hidden>日本語から韓国語・英語を作る</button>
         <button type="button" class="btn ghost sm" id="mkKana">韓国語からカタカナを作る</button>
       </div>
       <p id="aiMsg" class="note" role="status"></p>
@@ -342,6 +343,7 @@ const DEFAULT_GLOSS = [
   '축복 = 祝福 / Blessing', '정성 = 精誠 / devotion'
 ].join('\n');
 const AI_LABEL = '韓国語からカナ・日本語・英語を作る';
+const AI_JA_LABEL = '日本語から韓国語・英語を作る';
 let SAMPLE = null;
 const kanaLabel = () => (SAMPLE && Store.canEdit ? 'カタカナだけ作る' : '韓国語からカタカナを作る');
 const prefs = Object.assign({ layers: { k: 1, o: 1, j: 1, e: 0 }, fs: 1, wake: true, tab: null, sort: 'kana' }, lsGet(LS.prefs, {}));
@@ -534,7 +536,7 @@ function adminUI() {
   $('pEdit').hidden = !Store.canEdit;
   $('impOpen').hidden = !Store.canEdit;
   const ai = !!(SAMPLE && Store.canEdit);
-  $('aiAll').hidden = !ai; $('glossBox').hidden = !ai;
+  $('aiAll').hidden = !ai; $('aiFromJa').hidden = !ai; $('glossBox').hidden = !ai;
   if (!$('mkKana').dataset.arm) $('mkKana').textContent = kanaLabel();
   if (S.view === 'player' && S.cur) renderLyrics();
 }
@@ -1104,50 +1106,76 @@ function aiPrompt(items) {
     ...items.map((x) => `${x.n}: ${x.ko}`)
   ].join('\n');
 }
+function aiPromptJa(items) {
+  return [
+    'あなたは日本語の賛美歌・聖歌の歌詞を、韓国語や英語の話者にも意味が伝わるように訳す担当です。',
+    '下の日本語の歌詞を1行ずつ処理し、各行について次の2つを作ってください。',
+    '- ko: その行の自然な韓国語訳。前後の行に意味を移さず、その行の内容だけを訳す。',
+    '- en: その行の自然な英語訳。同じく、その行の内容だけを訳す。',
+    '次の用語は必ず決められた訳語を使う(韓国語 = 日本語 / 英語)。日本語側の語が出てきたら、対応する韓国語と英語を使う:',
+    ...glossLines().map((l) => '・' + l),
+    '出力はJSONだけ。形式: {"lines":[{"n":行番号,"ko":"…","en":"…"}]}。入力のすべての行番号について1件ずつ、同じ順番で返す。',
+    '歌詞:',
+    ...items.map((x) => `${x.n}: ${x.text}`)
+  ].join('\n');
+}
+const AI_MODES = {
+  ko: { btn: 'aiAll', label: AI_LABEL, src: 'lKo', srcName: '韓国語', outs: { kana: 'lKana', ja: 'lJa', en: 'lEn' },
+        prompt: (items) => aiPrompt(items.map((x) => ({ n: x.n, ko: x.text }))), fallback: { kana: ko2kana },
+        done: '作成しました。用語や言い回しを確認してから保存してください。' },
+  ja: { btn: 'aiFromJa', label: AI_JA_LABEL, src: 'lJa', srcName: '日本語', outs: { ko: 'lKo', en: 'lEn' },
+        prompt: aiPromptJa, fallback: {},
+        done: '作成しました。韓国語は日本語からの訳です(原曲の歌詞ではありません)。確認してから保存してください。' }
+};
 let aiBusy = false;
-$('aiAll').addEventListener('click', async () => {
+async function runAI(key) {
+  const M = AI_MODES[key];
   if (aiBusy || !SAMPLE) return;
-  const b = $('aiAll'), ko = split('lKo'), msg = $('aiMsg');
-  const items = ko.map((t, i) => ({ n: i + 1, ko: t.trim() })).filter((x) => x.ko);
-  if (!items.length) { toast('先に韓国語の歌詞を入力してください'); $('lKo').focus(); return; }
-  if (['lKana', 'lJa', 'lEn'].some((id) => $(id).value.trim()) && !b.dataset.arm) {
-    b.dataset.arm = '1'; b.textContent = 'もう一度押すと3つの欄を上書き';
-    setTimeout(() => { delete b.dataset.arm; b.textContent = AI_LABEL; }, 4000); return;
+  const b = $(M.btn), msg = $('aiMsg'), lines = split(M.src), outIds = Object.values(M.outs);
+  const items = lines.map((t, i) => ({ n: i + 1, text: t.trim() })).filter((x) => x.text);
+  if (!items.length) { toast(`先に${M.srcName}の歌詞を入力してください`); $(M.src).focus(); return; }
+  if (outIds.some((id) => $(id).value.trim()) && !b.dataset.arm) {
+    b.dataset.arm = '1'; b.textContent = `もう一度押すと${outIds.length}つの欄を上書き`;
+    setTimeout(() => { delete b.dataset.arm; b.textContent = M.label; }, 4000); return;
   }
   delete b.dataset.arm; b.textContent = '作成中…';
-  aiBusy = true; b.disabled = true; $('mkKana').disabled = true;
+  const lock = ['aiAll', 'aiFromJa', 'mkKana'];
+  aiBusy = true; lock.forEach((id) => { $(id).disabled = true; });
   const t0 = Date.now(); msg.className = 'note';
   const show = () => { msg.textContent = `${items.length}行を作成中…(${Math.round((Date.now() - t0) / 1000)}秒)`; };
   show(); const timer = setInterval(show, 1000);
   try {
-    const out = await SAMPLE.json(aiPrompt(items), { modelTier: 'default' });
+    const out = await SAMPLE.json(M.prompt(items), { modelTier: 'default' });
     const arr = out && Array.isArray(out.lines) ? out.lines : Array.isArray(out) ? out : [];
     const byN = new Map();
     for (const r of arr) if (r && typeof r === 'object' && Number.isFinite(+r.n)) byN.set(+r.n, r);
     const str = (v) => (typeof v === 'string' ? v.replace(/[\r\n]+/g, ' ').trim() : '');
-    const cols = { kana: [], ja: [], en: [] }; let miss = 0;
-    ko.forEach((t, i) => {
-      const k = t.trim();
-      if (!k) { cols.kana.push(''); cols.ja.push(''); cols.en.push(''); return; }
+    const cols = {}; for (const f in M.outs) cols[f] = [];
+    let miss = 0;
+    lines.forEach((t, i) => {
+      const s = t.trim();
+      if (!s) { for (const f in cols) cols[f].push(''); return; }
       const r = byN.get(i + 1);
       if (!r) miss++;
-      cols.kana.push((r && str(r.kana)) || ko2kana(k)); cols.ja.push(r ? str(r.ja) : ''); cols.en.push(r ? str(r.en) : '');
+      for (const f in cols) cols[f].push((r && str(r[f])) || (M.fallback[f] ? M.fallback[f](s) : ''));
     });
     if (miss === items.length) throw { code: 'empty' };
-    $('lKana').value = cols.kana.join('\n'); $('lJa').value = cols.ja.join('\n'); $('lEn').value = cols.en.join('\n');
+    for (const f in M.outs) $(M.outs[f]).value = cols[f].join('\n');
     counts();
     msg.className = 'note ' + (miss ? 'ng' : 'ok');
-    msg.textContent = miss ? `${miss}行は作れなかったため、カタカナだけ簡易変換で入れました。確認してから保存してください。` : '作成しました。用語や言い回しを確認してから保存してください。';
+    msg.textContent = miss ? `${miss}行は作れませんでした。空いている行を確認してから保存してください。` : M.done;
   } catch (e) {
     const c = e && e.code;
     msg.className = 'note ng';
     msg.textContent = c === 'not_granted' ? 'この環境では自動作成を使えません。' : c === 'rate_limited' ? '混み合っています。少し待ってからもう一度押してください。' : '自動作成できませんでした。もう一度お試しください。';
     if (c === 'not_granted') { SAMPLE = null; adminUI(); }
   } finally {
-    clearInterval(timer); aiBusy = false; b.disabled = false; $('mkKana').disabled = false;
-    if (!b.dataset.arm) b.textContent = AI_LABEL;
+    clearInterval(timer); aiBusy = false; lock.forEach((id) => { $(id).disabled = false; });
+    if (!b.dataset.arm) b.textContent = M.label;
   }
-});
+}
+$('aiAll').addEventListener('click', () => runAI('ko'));
+$('aiFromJa').addEventListener('click', () => runAI('ja'));
 $('glossSave').addEventListener('click', async () => {
   const text = $('glossText').value.replace(/\r/g, '').trim() || DEFAULT_GLOSS;
   if (Store.mode === 'db') {
