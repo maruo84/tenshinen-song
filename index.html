@@ -49,7 +49,8 @@ button,a,summary,label{touch-action:manipulation}
     <div id="yt"></div>
     <div id="noyt" hidden>
       <p id="noytMsg"></p>
-      <a id="noytLink" href="#" target="_blank" rel="noopener" hidden>YouTubeで開く</a>
+      <div class="nb"><button id="noytRetry" hidden>もう一度試す</button><a id="noytLink" href="#" target="_blank" rel="noopener" hidden>YouTubeで開く</a></div>
+      <small id="noytCode"></small>
     </div>
   </div>
   <style>
@@ -59,7 +60,10 @@ button,a,summary,label{touch-action:manipulation}
   #noyt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px 28px;text-align:center;background:#0B060B}
   #noyt[hidden]{display:none}
   #noyt p{margin:0;font-size:13.5px;color:#E9DCE7;line-height:1.6}
-  #noyt a{color:#fff;background:var(--s2);border-radius:18px;padding:8px 16px;font-size:14px;text-decoration:none}
+  #noyt a,#noyt button{color:#fff;background:var(--s2);border:0;border-radius:18px;padding:8px 16px;font-size:14px;text-decoration:none;min-height:40px}
+  #noyt button{background:var(--brand);font-weight:700}
+  #noyt .nb{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  #noyt small{font-size:11px;color:var(--dim)}#noyt small:empty{display:none}
   </style>
 
   <!-- ホーム -->
@@ -585,7 +589,13 @@ function onData() {
 }
 
 /* ---------- 再生(YouTube/練習タイマー) ---------- */
-let YTok = false, YTstate = 'loading', player = null, playerReady = false, loadedId = '', pending = null, ytErr = '';
+let YTok = false, YTstate = 'loading', player = null, playerReady = false, loadedId = '', pending = null, ytErr = '', ytCode = 0;
+// 一度でもアプリ内で再生できた動画(「投稿者が許可していない」のか「一時的な制限」なのかを見分けるため)
+const ytPlayed = new Set((() => { try { return JSON.parse(localStorage.getItem('tss.ytok') || '[]'); } catch (e) { return []; } })());
+function markPlayed(id) {
+  if (!id || ytPlayed.has(id)) return; ytPlayed.add(id);
+  try { localStorage.setItem('tss.ytok', JSON.stringify([...ytPlayed].slice(-500))); } catch (e) {}
+}
 const C = { playing: false, base: 0, t0: 0 };
 const useYT = () => YTok && S.cur && S.cur.videoId && !ytErr && S.view !== 'edit';
 function loadYT() {
@@ -611,10 +621,16 @@ function ensurePlayer(id, auto) {
         onReady: () => { playerReady = true; try { player.setPlaybackRate(S.rate); } catch (e) {} if (pending) { const p = pending; pending = null; ensurePlayer(p.id, p.auto); } else if (auto) player.playVideo(); },
         onStateChange: onYTState,
         onError: (e) => {
-          ytErr = [101, 150].includes(e.data) ? 'embed' : 'error'; updateNoYT();
+          ytCode = e.data;
+          // 101/150 は「投稿者が埋め込みを許可していない」ときのほか、YouTube側の一時的な制限でも返ってくる
+          ytErr = e.data === 100 ? 'gone' : [101, 150].includes(e.data) ? (ytPlayed.has(loadedId) ? 'limited' : 'embed') : 'error';
+          updateNoYT();
           if (S.view === 'edit' && S.edit) {
             S.edit.wantMeta = false;
-            eMsg(ytErr === 'embed' ? 'この動画は投稿者がアプリ内での再生を許可していないため、アプリでは再生できません。同じ曲の別の動画を探すのがおすすめです(登録して歌詞だけ使うことはできます)。' : 'この動画は再生できませんでした。リンクを確認してください。', 'ng');
+            eMsg(ytErr === 'gone' ? 'この動画は削除されたか、非公開になっています。リンクを確認してください。'
+              : ytErr === 'limited' ? 'いまYouTube側で再生が止められています(前は再生できていた動画です)。少し時間をおいてから試してください。登録はこのまま続けられます。'
+              : ytErr === 'embed' ? 'アプリ内で再生できませんでした。投稿者が埋め込みを許可していないか、YouTube側で一時的に再生が制限されている可能性があります。登録して歌詞だけ使うことはできます。'
+              : 'この動画は再生できませんでした。リンクを確認してください。', 'ng');
           }
         }
       }
@@ -627,7 +643,7 @@ function ensurePlayer(id, auto) {
 }
 function onYTState(e) {
   const st = e.data;
-  if (st === 1) { setPlayUI(true); wake(true); try { player.setPlaybackRate(S.rate); } catch (er) {} }
+  if (st === 1) { setPlayUI(true); wake(true); markPlayed(loadedId); try { player.setPlaybackRate(S.rate); } catch (er) {} }
   if (st === 2 || st === 5 || st === -1) { setPlayUI(false); wake(false); }
   if (st === 0) { setPlayUI(false); wake(false); onEnded(); }
   if ((st === 5 || st === 1) && S.view === 'edit' && S.edit && S.edit.wantMeta) readMeta();
@@ -675,14 +691,23 @@ function updateNoYT() {
   link.hidden = !yurl; if (yurl) link.href = yurl;
   if (useYT()) { box.hidden = true; return; }
   box.hidden = false;
+  $('noytRetry').hidden = !(s.videoId && ytErr && ytErr !== 'gone' && playerReady);
+  $('noytCode').textContent = s.videoId && ytErr && ytCode ? `YouTubeエラー ${ytCode}` : '';
   if (!s.videoId) msg.textContent = '音源なしの曲です。再生ボタンで歌詞だけが進みます。';
-  else if (ytErr === 'embed') msg.textContent = 'この動画は、投稿者がアプリ内での再生を許可していません。「YouTubeで開く」で流しながら、この画面の再生ボタンを同時に押すと歌詞だけ進められます。';
-  else if (ytErr) msg.textContent = '動画を再生できませんでした。';
+  else if (ytErr === 'limited') msg.textContent = '前は再生できていた動画ですが、いまYouTube側で再生が止められています。一時的なことが多いので、少し時間をおくか、Wi-Fiとモバイル通信を切り替えてから「もう一度試す」を押してください。';
+  else if (ytErr === 'embed') msg.textContent = 'アプリ内で再生できませんでした。投稿者が埋め込みを許可していないか、YouTube側で一時的に再生が制限されている可能性があります。時間をおいて「もう一度試す」を押すか、「YouTubeで開く」で流しながらこの画面の再生ボタンを押すと歌詞だけ進められます。';
+  else if (ytErr === 'gone') msg.textContent = 'この動画は削除されたか、非公開になっています。再生ボタンで歌詞だけが進みます。';
+  else if (ytErr) msg.textContent = '動画を再生できませんでした。「もう一度試す」を押してください。';
   else if (YTstate === 'loading') msg.textContent = 'プレーヤーを準備しています…';
   else if (navigator.onLine === false) msg.textContent = 'オフラインのため動画は再生できません。再生ボタンで歌詞だけが進みます。';
   else if (inFrame) msg.textContent = 'この表示環境ではYouTubeを埋め込めません(公開URL版では再生できます)。いまは再生ボタンで歌詞だけが進みます。';
   else msg.textContent = 'YouTubeに接続できませんでした。再生ボタンで歌詞だけが進みます。';
 }
+$('noytRetry').addEventListener('click', () => {
+  const s = S.cur; if (!s || !s.videoId || !player || !playerReady) return;
+  ytErr = ''; ytCode = 0; loadedId = s.videoId; updateNoYT();
+  try { player.loadVideoById(s.videoId, C.base || 0); } catch (e) { ytErr = 'error'; updateNoYT(); }
+});
 let wl = null;
 async function wake(on) {
   try {
