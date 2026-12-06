@@ -1211,7 +1211,11 @@ async function mtRun(M, items, onProgress) {
     while (next < uniq.length && !quota) {
       const t = uniq[next++], q = preGloss(t, from);
       if (new TextEncoder().encode(q).length <= 480) {
-        try { done.set(t, await mtOne(q, from, to)); } catch (e) { if (e && e.code === 'quota') quota = true; }
+        try {
+          let v = await mtOne(q, from, to);
+          if (!/[。．.!?！？]$/.test(t.trim())) v = v.replace(/[。．.]+$/, ''); // 歌詞の行末に句点を付けない
+          done.set(t, v);
+        } catch (e) { if (e && e.code === 'quota') quota = true; }
       }
       onProgress && onProgress(++finished, uniq.length);
     }
