@@ -204,7 +204,7 @@ button,a,summary,label{touch-action:manipulation}
         <button type="button" class="btn ghost sm" id="aiFromJa" hidden>日本語から韓国語・英語を作る</button>
         <button type="button" class="btn ghost sm" id="mkKana">韓国語からカタカナを作る</button>
       </div>
-      <p id="mtNote" class="note" hidden>翻訳には無料の翻訳サービス(MyMemory)を使い、歌詞の文がこのサービスに送られます。1日に訳せる量に上限(約5,000文字)があり、精度もClaude版より低めなので、確認してから保存してください。</p>
+      <p id="mtNote" class="note" hidden>日本語訳には無料の翻訳サービス(MyMemory)を使い、歌詞の文がこのサービスに送られます。1日に訳せる量に上限(約5,000文字)があり、精度もClaude版より低めなので、確認してから保存してください。</p>
       <p id="aiMsg" class="note" role="status"></p>
       <label for="lKana">カタカナ読み <span class="cnt" id="cKana"></span></label><textarea id="lKana" rows="7"></textarea>
       <label for="lJa">日本語 <span class="cnt" id="cJa"></span></label><textarea id="lJa" rows="7"></textarea>
@@ -578,7 +578,7 @@ function adminUI() {
   $('pEdit').hidden = !Store.canEdit;
   $('impOpen').hidden = !Store.canEdit;
   const eng = Store.canEdit ? aiEngine() : null, ai = !!eng;
-  $('aiAll').hidden = !ai; $('aiFromJa').hidden = !ai; $('glossBox').hidden = !ai; $('mtNote').hidden = eng !== 'mt';
+  $('aiAll').hidden = !ai; $('aiFromJa').hidden = !ai || eng === 'mt'; $('glossBox').hidden = !ai; $('mtNote').hidden = eng !== 'mt';
   if (ai) for (const k in AI_MODES) { const b = $(AI_MODES[k].btn); if (!b.dataset.arm && !aiBusy) b.textContent = labelOf(AI_MODES[k]); }
   if (!$('mkKana').dataset.arm) $('mkKana').textContent = kanaLabel();
   if (S.view === 'player' && S.cur) renderLyrics();
@@ -1268,7 +1268,7 @@ const AI_MODES = {
 let aiBusy = false;
 async function runAI(key) {
   const M = AI_MODES[key], eng = aiEngine();
-  if (aiBusy || !eng) return;
+  if (aiBusy || !eng || (key === 'ja' && eng === 'mt')) return; // 日本語→韓国語の機械翻訳は精度が低いため公開版では使わない
   const OUTS = eng === 'mt' ? M.mtOuts : M.outs, label = labelOf(M);
   const b = $(M.btn), msg = $('aiMsg'), c = edCols();
   const n = Math.max(0, ...Object.values(c).map((a) => a.length));
