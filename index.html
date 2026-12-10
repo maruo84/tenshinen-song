@@ -59,6 +59,16 @@ button,a,summary,label{touch-action:manipulation}
   #stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   #noyt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px 28px;text-align:center;background:#0B060B}
   #noyt[hidden]{display:none}
+  #stage.noyt iframe{visibility:hidden} /* 再生できないときは、メッセージを重ねずにプレーヤーごと隠す */
+  /* 歌詞を広く表示:動画はYouTubeの決まりの最小(高さ200px)に、曲名と表示切替を隠す。アプリ内で動画を流さない曲は動画枠ごと隠す */
+  body.focus .ptitle,body.focus #layers,body.focus #pShare,body.focus #pEdit{display:none}
+  body.focus #stage{aspect-ratio:auto;height:200px;min-height:200px;max-height:none}
+  body.focus.novid #stage{display:none}
+  body.focus.viderr #stage{height:auto;min-height:0}
+  body.focus.viderr #noyt{position:static;flex-direction:row;flex-wrap:wrap;padding:8px 12px;gap:8px}
+  body.focus.viderr #noyt p,body.focus.viderr #noyt small{display:none}
+  body.focus .bar .center{font-size:15px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #pFocus[aria-pressed=true]{color:var(--rose)}
   #noyt p{margin:0;font-size:13.5px;color:#E9DCE7;line-height:1.6}
   #noyt a,#noyt button{color:#fff;background:var(--s2);border:0;border-radius:18px;padding:8px 16px;font-size:14px;text-decoration:none;min-height:40px}
   #noyt button{background:var(--brand);font-weight:700}
@@ -117,6 +127,7 @@ button,a,summary,label{touch-action:manipulation}
       <button class="ib" id="pShare" aria-label="この曲のデータを送る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg></button>
       <button class="ib" id="pFs" aria-label="文字サイズを変える"><span style="font-weight:700;font-size:15px">Aa</span></button>
       <button class="ib" id="pEdit" aria-label="この曲を編集" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+      <button class="ib" id="pFocus" aria-pressed="false" aria-label="歌詞を広く表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path id="pFocusIco" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </header>
     <div class="body">
       <div class="ptitle">
@@ -382,7 +393,7 @@ const MT_LABEL = '韓国語からカナ・日本語を作る';
 const MT_JA_LABEL = '日本語から韓国語を作る';
 let SAMPLE = null;
 const kanaLabel = () => (SAMPLE && Store.canEdit ? 'カタカナだけ作る' : '韓国語からカタカナを作る');
-const prefs = Object.assign({ layers: { k: 1, o: 1, j: 1, e: 0 }, fs: 1, wake: true, tab: null, sort: 'kana' }, lsGet(LS.prefs, {}));
+const prefs = Object.assign({ layers: { k: 1, o: 1, j: 1, e: 0 }, fs: 1, wake: true, tab: null, sort: 'kana', focus: false }, lsGet(LS.prefs, {}));
 const S = { gloss: lsGet('tss.gloss', DEFAULT_GLOSS), view: 'home', songs: [], q: '', cur: null, queue: [], curLine: -1, ab: 0, A: 0, B: 0, rate: 1, fav: new Set(lsGet(LS.fav, [])), edit: null, sync: null, scrollHold: 0 };
 const savePrefs = () => lsSet(LS.prefs, prefs);
 
@@ -462,7 +473,14 @@ const byId = (id) => S.songs.find((s) => s.id === id);
 const DEMO_IDS = ['yt-UsnB-JtETNQ', 'yt--bIhb297jSI', 'yt-zN6amiY2wno', 'yt-qAPGA9we1oM', 'yt-SCP_cYUuB0U', 'yt-qSOcGdvq8DE', 'yt-4vNj5CKbsPU', 'yt-elzoKZ8dOck', 'yt-f0H4NEXPox8', 'sample-demo'];
 const newId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 let toastT;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg;
+  const st = $('stage'), stOn = !st.hidden && st.getBoundingClientRect().height > 0;
+  const ctl = S.view === 'player' ? document.querySelector('#v-player .ctl') : null;
+  if (stOn && ctl) { t.style.top = 'auto'; t.style.bottom = (innerHeight - ctl.getBoundingClientRect().top + 10) + 'px'; }
+  else if (stOn) { t.style.bottom = ''; t.style.top = (st.getBoundingClientRect().bottom + 10) + 'px'; }
+  else { t.style.top = ''; t.style.bottom = ''; }
+  t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
 
 function parseId(s) {
   s = (s || '').trim();
@@ -690,11 +708,16 @@ function setPlayUI(on) {
 }
 function updateNoYT() {
   const s = S.cur, box = $('noyt'), msg = $('noytMsg'), link = $('noytLink');
-  if (S.view === 'edit' || !s) { box.hidden = true; return; }
+  const done = () => {
+    $('stage').classList.toggle('noyt', !box.hidden);
+    document.body.classList.toggle('novid', !!s && !s.videoId);
+    document.body.classList.toggle('viderr', !!s && !!s.videoId && !box.hidden);
+  };
+  if (S.view === 'edit' || !s) { box.hidden = true; done(); return; }
   const yurl = s.videoId ? 'https://www.youtube.com/watch?v=' + encodeURIComponent(s.videoId) : '';
   link.hidden = !yurl; if (yurl) link.href = yurl;
-  if (useYT()) { box.hidden = true; return; }
-  box.hidden = false;
+  if (useYT()) { box.hidden = true; done(); return; }
+  box.hidden = false; done();
   $('noytRetry').hidden = !(s.videoId && ytErr && ytErr !== 'gone' && playerReady);
   $('noytCode').textContent = s.videoId && ytErr && ytCode ? `YouTubeエラー ${ytCode}` : '';
   if (!s.videoId) msg.textContent = '音源なしの曲です。再生ボタンで歌詞だけが進みます。';
@@ -724,6 +747,18 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- 画面切り替え ---------- */
+function headTitle() {
+  const s = S.cur; if (!s) return;
+  $('pPl').textContent = prefs.focus ? (s.titleJa || s.titleKo || '') : (s.playlist || BASE_PL[0]);
+}
+function applyFocus() {
+  const on = !!prefs.focus;
+  document.body.classList.toggle('focus', on && S.view === 'player');
+  const b = $('pFocus');
+  b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? '元の表示に戻す' : '歌詞を広く表示');
+  $('pFocusIco').setAttribute('d', on ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5');
+  headTitle();
+}
 function show(v) {
   for (const el of document.querySelectorAll('.view')) el.hidden = el.id !== 'v-' + v;
   const stageOn = v === 'player' || v === 'sync' || (v === 'edit' && S.edit && S.edit.preview);
@@ -732,7 +767,7 @@ function show(v) {
   $('stage').hidden = !stageOn;
   $('resume').hidden = !(v === 'home' && S.cur);
   if (v === 'home') renderHome();
-  updateNoYT();
+  updateNoYT(); applyFocus();
 }
 
 /* ---------- ホーム ---------- */
@@ -799,7 +834,7 @@ function openPlayer(id, auto) {
 }
 function renderPlayerHead() {
   const s = S.cur;
-  $('pPl').textContent = s.playlist || BASE_PL[0];
+  headTitle();
   $('pTitle').textContent = s.titleJa || s.titleKo || '無題';
   $('pSub').innerHTML = [s.titleKo ? `<span lang="ko">${esc(s.titleKo)}</span>` : '', esc(s.channel || ''), esc(s.kind || '')].filter(Boolean).join(' · ');
   $('pFav').setAttribute('aria-pressed', S.fav.has(s.id));
@@ -1044,6 +1079,11 @@ $('resume').addEventListener('click', () => { if (S.cur) openPlayer(S.cur.id, fa
 
 $('pBack').addEventListener('click', () => show('home'));
 $('pEdit').addEventListener('click', () => { if (S.cur) openEdit(byId(S.cur.id) || S.cur); });
+$('pFocus').addEventListener('click', () => {
+  prefs.focus = !prefs.focus; savePrefs(); applyFocus();
+  toast(prefs.focus ? '歌詞を広く表示しました(もう一度押すと元に戻ります)' : '元の表示に戻しました');
+  requestAnimationFrame(() => { if (S.curLine >= 0) { S.scrollHold = 0; setCurLine(S.curLine); } });
+});
 $('pFs').addEventListener('click', () => { const i = FS.findIndex(([v]) => v === prefs.fs); prefs.fs = FS[(i + 1) % FS.length][0]; savePrefs(); applyFs(); toast('文字サイズ:' + FS.find(([v]) => v === prefs.fs)[1]); });
 $('pFav').addEventListener('click', () => {
   const id = S.cur.id; S.fav.has(id) ? S.fav.delete(id) : S.fav.add(id); lsSet(LS.fav, [...S.fav]);
