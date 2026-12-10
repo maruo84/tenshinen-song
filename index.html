@@ -473,14 +473,15 @@ const byId = (id) => S.songs.find((s) => s.id === id);
 const DEMO_IDS = ['yt-UsnB-JtETNQ', 'yt--bIhb297jSI', 'yt-zN6amiY2wno', 'yt-qAPGA9we1oM', 'yt-SCP_cYUuB0U', 'yt-qSOcGdvq8DE', 'yt-4vNj5CKbsPU', 'yt-elzoKZ8dOck', 'yt-f0H4NEXPox8', 'sample-demo'];
 const newId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 let toastT;
-function toast(msg) {
-  const t = $('toast'); t.textContent = msg;
-  const st = $('stage'), stOn = !st.hidden && st.getBoundingClientRect().height > 0;
+function toast(msg) { $('toast').textContent = msg; placeToast(); $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2600); }
+// お知らせは動画に重ねない(再生画面では操作ボタンのすぐ上、それ以外は動画の下か画面上部)
+function placeToast() {
+  const t = $('toast'), st = $('stage'), stOn = !st.hidden && st.getBoundingClientRect().height > 0;
   const ctl = S.view === 'player' ? document.querySelector('#v-player .ctl') : null;
   if (stOn && ctl) { t.style.top = 'auto'; t.style.bottom = (innerHeight - ctl.getBoundingClientRect().top + 10) + 'px'; }
   else if (stOn) { t.style.bottom = ''; t.style.top = (st.getBoundingClientRect().bottom + 10) + 'px'; }
   else { t.style.top = ''; t.style.bottom = ''; }
-  t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+}
 
 function parseId(s) {
   s = (s || '').trim();
@@ -767,7 +768,7 @@ function show(v) {
   $('stage').hidden = !stageOn;
   $('resume').hidden = !(v === 'home' && S.cur);
   if (v === 'home') renderHome();
-  updateNoYT(); applyFocus();
+  updateNoYT(); applyFocus(); placeToast();
 }
 
 /* ---------- ホーム ---------- */
