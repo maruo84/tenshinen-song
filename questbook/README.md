@@ -20,7 +20,7 @@
 | --- | --- |
 | `index.html` | アプリ本体（Claude上の版と同じファイル） |
 | `sw.js` | オフラインで開けるようにする仕組み |
-| `manifest.webmanifest`・`icon-*.png`・`apple-touch-icon.png` | ホーム画面用のアプリ情報とアイコン |
+| `manifest.webmanifest`・`icon-*.png`・`apple-touch-icon.png` | ホーム画面用のアプリ情報とアイコン（`icon-maskable-512.png` はAndroidの丸型アイコン用） |
 
 ## 更新するとき
 
