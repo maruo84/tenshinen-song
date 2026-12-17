@@ -14,7 +14,7 @@
    PICTURE: 歌詞シートそのもの。いま歌う行だけが紫に灯る
    COLOUR/TYPE: 夜の紫 #140B14、ブランド #8A2B7F、ローズ #E7A6DC / Noto Sans JP・KR
    LAYOUT: スマホ幅の1列(最大560px)。上=動画、中=歌詞、下=操作 */
-:root{color-scheme:dark;--bg:#140B14;--s1:#1F1220;--s2:#2E1B30;--s3:#3A1838;--ln:#4A3249;--ink:#fff;--sub:#B9A6B6;--dim:#A994A6;--brand:#8A2B7F;--rose:#E7A6DC;--ok:#9FE0B4;--warn:#F2C46B;--fs:1}
+:root{color-scheme:dark;--bg:#140B14;--s1:#1F1220;--s2:#2E1B30;--s3:#3A1838;--ln:#4A3249;--ink:#fff;--sub:#B9A6B6;--dim:#A994A6;--brand:#8A2B7F;--rose:#E7A6DC;--ok:#9FE0B4;--warn:#F2C46B;--mk:#E7A33E;--fs:1}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans JP',system-ui,sans-serif;overflow:hidden}
@@ -142,7 +142,12 @@ button,a,summary,label{touch-action:manipulation}
       </div>
       <div id="lyr" class="lyr"></div>
       <div class="ctl">
-        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
+        <div id="repBar" class="repbar" hidden>
+          <svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>
+          <div class="seg" role="group" aria-label="くり返し中。始まりを選ぶ"><button data-back="0">この行から</button><button data-back="1">1行前から</button><button data-back="2">2行前から</button></div>
+          <button class="ib" id="repEnd" aria-label="くり返しを終わる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div class="sk"><input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置"><div id="skMarks" class="skm" aria-hidden="true"></div></div>
         <div class="times"><span id="tNow">0:00</span><span id="tDur">0:00</span></div>
         <div class="btns">
           <button class="pill sm" id="pSpd" aria-label="再生速度">1.0x</button>
@@ -167,6 +172,41 @@ button,a,summary,label{touch-action:manipulation}
   .ln .j{font-size:calc(14px*var(--fs));line-height:1.45;color:var(--rose)}
   .ln .e{font-size:calc(13px*var(--fs));line-height:1.4;color:#D9C8D6}
   .lyr.timed .ln{cursor:pointer}
+  .lyr .ln{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  /* 練習の印(オレンジ)とメモ */
+  .ln.mk{box-shadow:inset 4px 0 0 var(--mk);background:rgba(231,163,62,.10)}
+  .ln.mk.cur{background:var(--s3)}
+  .fl{width:.95em;height:.95em;vertical-align:-.12em;margin-right:5px;fill:none;stroke:var(--mk);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .lrow{display:flex;align-items:flex-start;gap:8px}.lt{flex:1;min-width:0}
+  .rep{flex:none;display:inline-flex;align-items:center;gap:4px;background:var(--mk);color:#3A2405;border:0;border-radius:16px;padding:0 11px;min-height:34px;font-size:12.5px;font-weight:700;margin-top:2px}
+  .rep svg,.repbar svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .memo{display:flex;gap:6px;align-items:flex-start;width:100%;margin-top:6px;padding:0;background:none;border:0;color:#F1C27A;font-size:calc(13px*var(--fs));line-height:1.5;text-align:left}
+  .memo svg{flex:none;width:1.1em;height:1.1em;margin-top:.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .mkc{color:var(--mk)}
+  .repbar{display:flex;align-items:center;gap:6px;border:1px solid var(--mk);border-radius:14px;padding:4px 2px 4px 10px;margin:6px 0 2px}
+  .repbar[hidden]{display:none}
+  .repbar .ri{flex:none;width:18px;height:18px;color:var(--mk)}
+  .repbar .seg{flex:1;min-width:0}
+  .repbar .ib{width:36px;height:36px;flex:none}
+  .seg{display:flex;gap:6px}
+  .seg button{flex:1;min-width:0;min-height:36px;padding:0 2px;border-radius:12px;border:1px solid var(--ln);background:none;color:var(--ink);font-size:12px;white-space:nowrap}
+  .seg button[aria-pressed=true]{background:var(--mk);border-color:var(--mk);color:#3A2405;font-weight:700}
+  .seg button:disabled{opacity:.35}
+  .sk{position:relative}
+  .skm{position:absolute;left:8px;right:8px;top:0;bottom:0;pointer-events:none}
+  .skm i{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--mk)}
+  .skm .band{top:50%;height:8px;margin:-4px 0 0;border-radius:4px;width:auto;background:rgba(231,163,62,.45)}
+  #mkSheet .fl{width:16px;height:16px}
+  .sw{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin:10px 0 12px;cursor:pointer;position:relative}
+  .sw input{position:absolute;opacity:0;width:1px;height:1px}
+  .sw .tg{width:46px;height:28px;border-radius:14px;background:#4a3a48;position:relative;transition:background .2s;flex:none}
+  .sw .tg::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+  .sw input:checked+.tg{background:var(--mk)}.sw input:checked+.tg::after{transform:translateX(18px)}
+  .sw input:focus-visible+.tg{outline:2px solid var(--rose);outline-offset:2px}
+  .mlb{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+  .qk{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+  .qk button{border:1px solid var(--ln);background:none;color:var(--ink);border-radius:16px;min-height:36px;padding:0 12px;font-size:13px}
+  #mkSheet .btn{width:100%;margin-top:8px}#mkDel{color:#F09595}
   .lyr.timed .ln:not(.cur) .k,.lyr.timed .ln:not(.cur) .o,.lyr.timed .ln:not(.cur) .j,.lyr.timed .ln:not(.cur) .e{color:var(--dim)}
   .ln .j.m{font-size:calc(18px*var(--fs));font-weight:500;line-height:1.45;color:#fff}
   .ln.cur{background:var(--s3)}.ln.cur .k,.ln.cur .j.m{font-weight:700;color:#fff}
@@ -333,6 +373,19 @@ button,a,summary,label{touch-action:manipulation}
       <textarea id="pkBox" class="box" readonly hidden aria-label="送る曲データ"></textarea>
       <button class="btn" id="pkSend" disabled>曲を選んでください</button>
     </div>
+  </div>
+</div>
+<!-- 練習の印とメモ -->
+<div id="mkSheet" class="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="mkH">
+    <div class="ph"><h2 id="mkH">この行の印とメモ</h2><button class="ib" id="mkClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p id="mkLine" class="note"></p>
+    <label class="sw"><span><svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg>練習中の印</span><input type="checkbox" id="mkFlag" role="switch"><span class="tg" aria-hidden="true"></span></label>
+    <label for="mkMemo" class="mlb">メモ</label>
+    <textarea id="mkMemo" class="box" rows="2" maxlength="200" placeholder="例:2拍目から入る"></textarea>
+    <div class="qk" id="mkQuick"><button type="button" data-q="入りが遅れる">＋ 入りが遅れる</button><button type="button" data-q="息つぎ">＋ 息つぎ</button><button type="button" data-q="伸ばす">＋ 伸ばす</button><button type="button" data-q="早口">＋ 早口</button><button type="button" data-q="音程">＋ 音程</button></div>
+    <button class="btn" id="mkSave">保存</button>
+    <button class="btn ghost" id="mkDel">印とメモを消す</button>
   </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -815,7 +868,8 @@ function renderHome() {
     return;
   }
   list.innerHTML = items.map((s) => {
-    const sub = [s.titleKo ? `<span lang="ko">${esc(s.titleKo)}</span>` : '', S.q.trim() ? esc(s.playlist || '') : esc(s.kind || ''), hasLyrics(s) ? '' : '<em>歌詞なし</em>'].filter(Boolean).join(' · ');
+    const nf = flagCount(s);
+    const sub = [s.titleKo ? `<span lang="ko">${esc(s.titleKo)}</span>` : '', S.q.trim() ? esc(s.playlist || '') : esc(s.kind || ''), hasLyrics(s) ? '' : '<em>歌詞なし</em>', nf ? `<span class="mkc">練習中 ${nf}</span>` : ''].filter(Boolean).join(' · ');
     return `<li><button class="row" data-id="${esc(s.id)}"><span class="tile" style="background:${tileColor(s)}" aria-hidden="true">${esc(mark(s))}</span><span class="rt"><span class="t1">${esc(s.titleJa || s.titleKo || '無題')}</span><span class="t2">${sub}</span></span><span class="len">${s.duration ? fmt(s.duration) : ''}</span></button></li>`;
   }).join('');
 }
@@ -828,7 +882,8 @@ function openPlayer(id, auto) {
     pause(); S.cur = s; S.curLine = -1; S.ab = 0; abUI(); C.base = 0; ytErr = '';
     renderPlayerHead(); renderLyrics();
   }
-  show('player'); prepShare([s]);
+  show('player'); prepShare([s]); drawSeekMarks();
+  if (hasLyrics(s) && !prefs.hintMark) { prefs.hintMark = true; savePrefs(); setTimeout(() => toast('歌詞の行を長押しすると、練習の印とメモをつけられます'), 600); }
   if (YTok && s.videoId) ensurePlayer(s.videoId, auto && !same);
   else if (!YTok && s.videoId && YTstate === 'loading') pending = { id: s.videoId, auto: false };
   updateNoYT(); tick();
@@ -837,7 +892,8 @@ function renderPlayerHead() {
   const s = S.cur;
   headTitle();
   $('pTitle').textContent = s.titleJa || s.titleKo || '無題';
-  $('pSub').innerHTML = [s.titleKo ? `<span lang="ko">${esc(s.titleKo)}</span>` : '', esc(s.channel || ''), esc(s.kind || '')].filter(Boolean).join(' · ');
+  const nf = flagCount(s);
+  $('pSub').innerHTML = [s.titleKo ? `<span lang="ko">${esc(s.titleKo)}</span>` : '', esc(s.channel || ''), esc(s.kind || ''), nf ? `<span class="mkc">練習中 ${nf}</span>` : ''].filter(Boolean).join(' · ');
   $('pFav').setAttribute('aria-pressed', S.fav.has(s.id));
 }
 function layerUI() {
@@ -845,6 +901,95 @@ function layerUI() {
   for (const b of $('layers').children) b.setAttribute('aria-pressed', !!L[b.dataset.k]);
   ly.classList.toggle('hk', !L.k); ly.classList.toggle('ho', !L.o); ly.classList.toggle('hj', !L.j); ly.classList.toggle('he', !L.e);
 }
+/* ---------- 練習の印とメモ(この端末にだけ保存。曲データを送っても相手には届かない) ---------- */
+const MARKS = lsGet('tss.marks', {});
+const lineFp = (l) => ['ko', 'kana', 'ja'].map((f) => ((l && l[f]) || '').trim()).join('|');
+// 歌詞を編集して行がずれても、同じ文の行に付け直す
+function songMarks(s) {
+  const out = new Map(), L = (s && s.lines) || [];
+  for (const m of (s && MARKS[s.id]) || []) {
+    let i = m.i;
+    if (!(L[i] && !isBreak(L[i]) && lineFp(L[i]) === m.fp)) {
+      let best = -1;
+      L.forEach((l, j) => { if (!isBreak(l) && lineFp(l) === m.fp && !out.has(j) && (best < 0 || Math.abs(j - m.i) < Math.abs(best - m.i))) best = j; });
+      if (best >= 0) i = best; else if (!(L[i] && !isBreak(L[i]))) continue;
+    }
+    if (!out.has(i)) out.set(i, { flag: !!m.flag, memo: m.memo || '' });
+  }
+  return out;
+}
+function setMark(s, i, flag, memo) {
+  const cur = songMarks(s), L = s.lines || [];
+  if (flag || memo) cur.set(i, { flag: !!flag, memo: memo || '' }); else cur.delete(i);
+  const arr = [...cur].map(([j, m]) => ({ i: j, fp: lineFp(L[j]), flag: m.flag, memo: m.memo }));
+  if (arr.length) MARKS[s.id] = arr; else delete MARKS[s.id];
+  lsSet('tss.marks', MARKS);
+}
+const flagCount = (s) => [...songMarks(s).values()].filter((m) => m.flag).length;
+const ICO_FLAG = '<svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/></svg>';
+const ICO_REP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
+const ICO_NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg>';
+function lineHTML(l, i, m) {
+  const parts = sungJa(l)
+    ? [['j m', l.ja], ['o', l.ko, 'ko'], ['e', l.en, 'en']]
+    : [['k', l.kana], ['o', l.ko, 'ko'], ['j', l.ja], ['e', l.en, 'en']];
+  const flag = !!(m && m.flag);
+  const inner = parts.filter((x) => x[1]).map((x, k) => `<div class="${x[0]}"${x[2] ? ` lang="${x[2]}"` : ''}>${k === 0 && flag ? ICO_FLAG : ''}${esc(x[1])}</div>`).join('');
+  const rep = flag && typeof l.t === 'number' ? `<button class="rep" data-rep="${i}" aria-label="この行をくり返す">${ICO_REP}くり返す</button>` : '';
+  const memo = m && m.memo ? `<button class="memo" data-memo="${i}" aria-label="メモを編集:${esc(m.memo)}">${ICO_NOTE}<span>${esc(m.memo)}</span></button>` : '';
+  return `<div class="ln${flag ? ' mk' : ''}" data-i="${i}">${rep ? `<div class="lrow"><div class="lt">${inner}</div>${rep}</div>` : inner}${memo}</div>`;
+}
+// 印を変えたとき:スクロール位置と今の行を保ったまま描き直す
+function refreshLyrics() {
+  const ly = $('lyr'), top = ly.scrollTop, cur = S.curLine;
+  renderLyrics(); ly.scrollTop = top;
+  if (cur >= 0) { const h = S.scrollHold; S.scrollHold = performance.now() + 1000; setCurLine(cur); S.scrollHold = h; }
+  renderPlayerHead(); drawSeekMarks();
+}
+let skDur = 0;
+function drawSeekMarks() {
+  const box = $('skMarks'); if (!S.cur) { box.innerHTML = ''; return; }
+  const d = dur(), L = S.cur.lines || []; skDur = d;
+  if (!d) { box.innerHTML = ''; return; }
+  const pct = (t) => Math.min(100, Math.max(0, (t / d) * 100)).toFixed(2) + '%';
+  let h = S.ab === 2 ? `<i class="band" style="left:${pct(S.A)};width:calc(${pct(S.B)} - ${pct(S.A)})"></i>` : '';
+  for (const [i, m] of songMarks(S.cur)) if (m.flag && L[i] && typeof L[i].t === 'number') h += `<i style="left:${pct(L[i].t)}"></i>`;
+  box.innerHTML = h;
+}
+// くり返し:印の行(と、選んだだけ前の行)の少し手前から、次の行の頭まで
+const timedIdx = () => ((S.cur && S.cur.lines) || []).map((l, i) => (!isBreak(l) && typeof l.t === 'number' ? i : -1)).filter((i) => i >= 0);
+function repRange(i, back) {
+  const T = timedIdx(), L = S.cur.lines, k = T.indexOf(i); if (k < 0) return null;
+  const st = T[Math.max(0, k - back)], nx = T[k + 1];
+  return { A: Math.max(0, L[st].t - 1), B: nx != null ? L[nx].t : Math.min(dur(), L[i].t + 8) };
+}
+function startRep(i, back) {
+  if (back == null) back = prefs.repBack || 0;
+  const r = repRange(i, back); if (!r) return;
+  prefs.repBack = back; savePrefs();
+  S.A = r.A; S.B = r.B; S.ab = 2; S.rep = { i, back }; abUI();
+  S.scrollHold = 0; seek(S.A); if (!isPlaying()) play();
+}
+function repUI() {
+  const on = !!(S.rep && S.ab === 2 && S.cur);
+  $('repBar').hidden = !on;
+  if (on) {
+    const k = timedIdx().indexOf(S.rep.i);
+    for (const b of $('repBar').querySelectorAll('[data-back]')) { const n = +b.dataset.back; b.setAttribute('aria-pressed', n === S.rep.back); b.disabled = n > 0 && k - n < 0; }
+  }
+  drawSeekMarks(); placeToast();
+}
+function openMark(i, fromLongPress) {
+  const s = S.cur, l = s && s.lines[i]; if (!l || isBreak(l)) return;
+  const m = songMarks(s).get(i);
+  S.mkI = i;
+  $('mkLine').textContent = [sungJa(l) ? l.ja : l.kana || l.ko, sungJa(l) ? '' : l.ja].filter(Boolean).join(' / ');
+  $('mkFlag').checked = m ? m.flag : true;
+  $('mkMemo').value = m ? m.memo : '';
+  $('mkDel').hidden = !m;
+  S.mkGuard = !!fromLongPress; $('mkSheet').hidden = false; $('mkClose').focus();
+}
+const closeMark = () => { $('mkSheet').hidden = true; };
 function renderLyrics() {
   const s = S.cur, ly = $('lyr');
   S.curLine = -1;
@@ -855,10 +1000,8 @@ function renderLyrics() {
   }
   const timed = isTimed(s);
   ly.classList.toggle('timed', timed);
-  ly.innerHTML = (timed ? '' : '<p class="note">タイミング未設定のため、指でスクロールしながら歌えます。</p>') + s.lines.map((l, i) => isBreak(l) ? '<div class="gap"></div>' :
-    (sungJa(l)
-      ? `<div class="ln" data-i="${i}"><div class="j m">${esc(l.ja)}</div>${l.ko ? `<div class="o" lang="ko">${esc(l.ko)}</div>` : ''}${l.en ? `<div class="e" lang="en">${esc(l.en)}</div>` : ''}</div>`
-      : `<div class="ln" data-i="${i}">${l.kana ? `<div class="k">${esc(l.kana)}</div>` : ''}${l.ko ? `<div class="o" lang="ko">${esc(l.ko)}</div>` : ''}${l.ja ? `<div class="j">${esc(l.ja)}</div>` : ''}${l.en ? `<div class="e" lang="en">${esc(l.en)}</div>` : ''}</div>`)).join('');
+  const mk = songMarks(s);
+  ly.innerHTML = (timed ? '' : '<p class="note">タイミング未設定のため、指でスクロールしながら歌えます。</p>') + s.lines.map((l, i) => isBreak(l) ? '<div class="gap"></div>' : lineHTML(l, i, mk.get(i))).join('');
   layerUI(); ly.scrollTop = 0;
 }
 function curIdx(t) {
@@ -880,6 +1023,7 @@ function tick() {
   if (!S.cur) return;
   const t = curTime(), d = dur();
   if (S.view === 'player') {
+    if (Math.abs(d - skDur) > 0.5) drawSeekMarks();
     if (!dragging) $('seek').value = d ? Math.round((t / d) * 1000) : 0;
     $('tNow').textContent = fmt(t); $('tDur').textContent = fmt(d);
     if (isTimed(S.cur)) { const i = curIdx(t); if (i !== S.curLine) setCurLine(i); }
@@ -901,6 +1045,8 @@ function step(d) {
 }
 function abUI() {
   const b = $('pAB'); b.textContent = S.ab === 0 ? 'A-B' : S.ab === 1 ? 'A→' : 'A-B✓'; b.classList.toggle('on', S.ab > 0);
+  if (S.ab !== 2) S.rep = null;
+  repUI();
 }
 
 /* ---------- 追加・編集 ---------- */
@@ -1091,20 +1237,56 @@ $('pFav').addEventListener('click', () => {
   $('pFav').setAttribute('aria-pressed', S.fav.has(id)); toast(S.fav.has(id) ? 'お気に入りに追加しました' : 'お気に入りから外しました');
 });
 $('layers').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; prefs.layers[b.dataset.k] = prefs.layers[b.dataset.k] ? 0 : 1; savePrefs(); layerUI(); });
+let lp = null, lpFired = false;
+$('lyr').addEventListener('pointerdown', (e) => {
+  lpFired = false; if (lp) { clearTimeout(lp.t); lp = null; }
+  const ln = e.target.closest('.ln'); if (!ln || e.target.closest('.rep,.memo')) return;
+  lp = { x: e.clientX, y: e.clientY, t: setTimeout(() => { lp = null; lpFired = true; if (navigator.vibrate) navigator.vibrate(15); openMark(+ln.dataset.i, true); }, 500) };
+});
+const lpCancel = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+$('lyr').addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) lpCancel(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('lyr').addEventListener(ev, lpCancel);
+$('lyr').addEventListener('contextmenu', (e) => { if (e.target.closest('.ln')) e.preventDefault(); });
+// 長押しで開いた直後、指を離したときのタップで画面がすぐ閉じたりボタンが押されたりしないようにする
+$('lyr').addEventListener('touchend', (e) => { if (lpFired) e.preventDefault(); }, { passive: false });
+// 指を離したときのタップは、画面の中で新しく触れていないまま届く。新しく触れたら、それは本物のタップ
+$('mkSheet').addEventListener('pointerdown', () => { S.mkGuard = false; }, true);
+$('mkSheet').addEventListener('click', (e) => { if (S.mkGuard) { S.mkGuard = false; e.stopPropagation(); e.preventDefault(); } }, true);
 $('lyr').addEventListener('click', (e) => {
+  if (lpFired) { lpFired = false; return; }
   if (e.target.closest('[data-act=lyrics]')) { openEdit(byId(S.cur.id) || S.cur); return; }
+  const rb = e.target.closest('[data-rep]'); if (rb) { startRep(+rb.dataset.rep); return; }
+  const mb = e.target.closest('[data-memo]'); if (mb) { openMark(+mb.dataset.memo); return; }
   const ln = e.target.closest('.ln'); if (!ln || !$('lyr').classList.contains('timed')) return;
   const l = S.cur.lines[+ln.dataset.i]; if (l && typeof l.t === 'number') { S.scrollHold = 0; seek(l.t); setCurLine(+ln.dataset.i); }
 });
 for (const ev of ['wheel', 'touchmove']) $('lyr').addEventListener(ev, () => { S.scrollHold = performance.now() + 4000; }, { passive: true });
 $('pPlay').addEventListener('click', () => (isPlaying() ? pause() : play()));
+$('repBar').addEventListener('click', (e) => { const b = e.target.closest('[data-back]'); if (b && !b.disabled && S.rep) startRep(S.rep.i, +b.dataset.back); });
+$('repEnd').addEventListener('click', () => { S.ab = 0; S.rep = null; abUI(); toast('くり返しを終わりました'); });
+$('mkClose').addEventListener('click', closeMark);
+$('mkSheet').addEventListener('click', (e) => { if (e.target === $('mkSheet')) closeMark(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('mkSheet').hidden) closeMark(); });
+$('mkQuick').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-q]'); if (!b) return;
+  const t = $('mkMemo'), v = t.value.trim();
+  t.value = v ? `${v}、${b.dataset.q}` : b.dataset.q;
+});
+$('mkSave').addEventListener('click', () => {
+  const flag = $('mkFlag').checked, memo = $('mkMemo').value.replace(/\s+/g, ' ').trim();
+  const had = songMarks(S.cur).get(S.mkI);
+  setMark(S.cur, S.mkI, flag, memo); closeMark(); refreshLyrics(); renderHome();
+  toast(flag ? (had && had.flag ? '保存しました' : '練習中の印をつけました') : memo ? 'メモを保存しました' : '印とメモを消しました');
+});
+$('mkDel').addEventListener('click', () => { setMark(S.cur, S.mkI, false, ''); closeMark(); refreshLyrics(); renderHome(); toast('印とメモを消しました'); });
 $('pPrev').addEventListener('click', () => step(-1));
 $('pNext').addEventListener('click', () => step(1));
 $('pSpd').addEventListener('click', () => setRate(S.rate === 1 ? 0.75 : 1));
 $('pAB').addEventListener('click', () => {
   if (S.ab === 0) { S.A = curTime(); S.ab = 1; toast('A点を設定:' + fmt(S.A) + '。終わりの位置でもう一度押してください'); }
   else if (S.ab === 1) { const t = curTime(); if (t <= S.A + 0.5) { toast('A点より後ろで押してください'); return; } S.B = t; S.ab = 2; seek(S.A); toast(`${fmt(S.A)}〜${fmt(S.B)} をくり返します`); }
-  else { S.ab = 0; toast('区間リピートを解除しました'); }
+  else { S.ab = 0; toast(S.rep ? 'くり返しを終わりました' : '区間リピートを解除しました'); }
+  if (S.ab !== 2) S.rep = null;
   abUI();
 });
 $('seek').addEventListener('input', (e) => { dragging = true; $('tNow').textContent = fmt((e.target.value / 1000) * dur()); });
